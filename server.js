@@ -160,6 +160,7 @@ function applyOps(ops, admin) {
     store.set(o.path, v); ch.push({ p: o.path, v });
   }
   if (ch.length) { journal(ch); broadcast('change', { paths: ch.map(c => c.p) }); }
+  if (ch.some(c => c.p === 'config/main')) setImmediate(() => { try { vState(); } catch (e) { } });
   for (const q of printQ) setImmediate(() => autoPrint(q.path, q.when));
 }
 const sysWrite = ops => { try { applyOps(ops, true); } catch (e) { log('기록 실패', e.message); } };
@@ -2651,6 +2652,47 @@ function payQrSvg(pid, host) {
   return q.createSvgTag({ cellSize: 8, margin: 2 });
 }
 
+/* ---------------- 동영상 같이 보기: 주문용 태블릿 6대가 같은 영상·같은 장면 ----------------
+   서버가 '지금 영상(k) · 시작 시각(t) · 번호(n)'를 하나만 들고 있고, 태블릿들은 그걸 따라갑니다.
+   영상이 끝나면 먼저 끝난 태블릿이 '다음'을 요청하고, 서버가 다음 영상을 정해(차례대로 / 무작위) 모두에게 알립니다. */
+const VKEY = /^[A-Za-z0-9_-]{6,64}$/;
+function vList() {
+  const c = (store.get('config/main') || {}).data || {};
+  const a = Array.isArray(c.videos) ? c.videos : (c.videoId ? [{ id: c.videoId }] : []);
+  const ks = []; for (const v of a) { const k = v && (v.yt || v.id); if (typeof k === 'string' && VKEY.test(k) && !ks.includes(k)) ks.push(k); }
+  return { ks, random: c.videoOrder === 'random' };
+}
+const vErrs = new Set();
+function vShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function vPick(st, ks, random) {
+  if (!ks.length) return { k: '', bag: [] };
+  const cur = st && st.k;
+  if (!random || ks.length === 1) { const i = ks.indexOf(cur); return { k: ks[(i + 1) % ks.length], bag: [] }; }
+  let bag = ((st && st.bag) || []).filter(k => ks.includes(k) && k !== cur);
+  if (!bag.length) { bag = vShuffle(ks.slice()); if (bag[0] === cur) { const j = 1 + Math.floor(Math.random() * (bag.length - 1)); [bag[0], bag[j]] = [bag[j], bag[0]]; } }   // 한 바퀴에 영상마다 한 번씩, 방금 본 영상이 바로 또 나오지 않게
+  return { k: bag[0], bag: bag.slice(1) };
+}
+const vGet = () => { const d = store.get('vplay/now'); return d ? d.data : null; };
+function vSet(st) { vErrs.clear(); sysWrite([{ op: 'set', path: 'vplay/now', data: st }]); return st; }
+function vState() {
+  const { ks, random } = vList(); let st = vGet();
+  if (!ks.length) { if (st && st.k) st = vSet({ k: '', n: (st.n || 0) + 1, t: Date.now(), bag: [] }); return st; }
+  if (!st || !st.k || !ks.includes(st.k)) { const p = vPick({ k: '', bag: [] }, ks, random); st = vSet({ k: p.k, n: ((st && st.n) || 0) + 1, t: Date.now(), bag: p.bag }); }
+  return st;
+}
+function customersOnline() { let c = 0; for (const d of devsOnline()) { const t = store.get('tablets/' + d); if (t && t.data && t.data.role !== 'counter') c++; } return c; }
+function vAdvance(b) {
+  const st = vState(); if (!st || !st.k) return st;
+  if (Number(b.n) !== st.n) return st;                       // 이미 다른 태블릿이 넘겼음
+  const now = Date.now(); if (now - st.t < 3000) return st;   // 같은 순간에 들어온 중복 신호
+  if (b.why === 'err') {                                      // 재생 오류: 한 대만 이상한 경우엔 넘기지 않음
+    vErrs.add(String(b.tabletId || '')); if (vErrs.size < Math.min(2, Math.max(1, customersOnline()))) return st;
+  }
+  const { ks, random } = vList(), p = vPick(st, ks, random);
+  return vSet({ k: p.k, n: st.n + 1, t: now, bag: p.bag });
+}
+function vRestart() { const st = vGet(); if (st && st.k) vSet({ ...st, n: (st.n || 0) + 1, t: Date.now() }); vState(); }
+
 /* ---------------- 관리 PIN ---------------- */
 let conf = {};
 try { conf = JSON.parse(fs.readFileSync(CONF, 'utf8')); } catch (e) { }
@@ -2806,6 +2848,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': pageBuf.length, 'Cache-Control': 'no-cache' });
     return m === 'HEAD' ? res.end() : res.end(pageBuf);
   }
+  if (m === 'POST' && p === '/api/vnext') { const b = await body(req); return json(res, 200, { state: b && b.n != null ? vAdvance(b) : vState(), now: Date.now() }); }
   if (m === 'POST' && p === '/api/pay/start') { const b = await body(req); return json(res, 200, payStart(b, req.headers.host)); }
   if (m === 'POST' && p === '/api/pay/cancel') { const b = await body(req); const x = store.get('payments/' + String(b.id || '')); if (x && x.data && x.data.status === 'pending') applyOps([{ op: 'update', path: 'payments/' + String(b.id), data: { status: 'canceled', canceledAt: Date.now() } }], true); return json(res, 200, { ok: true }); }
   { const mm = /^\/pay\/(p[a-z0-9]{6,30})(\/(test|cancel|qr\.svg))?$/.exec(p);
@@ -3136,6 +3179,7 @@ function tryListen(i) {
     if (conf.port !== PORT) { conf.port = PORT; saveConf(); }
     server.on('error', e => log('서버 오류:', e.message));
     banner(addrs, results);
+    setTimeout(() => { try { vRestart(); } catch (e) { log('영상 상태 시작 실패', e.message); } }, 1500);
   };
   server.once('error', onErr);
   server.once('listening', onOk);
