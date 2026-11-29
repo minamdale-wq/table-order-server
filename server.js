@@ -2980,6 +2980,16 @@ async function handle(req, res) {
     } finally { updating = false; }
     return;
   }
+  if (m === 'GET' && p === '/api/alert-state') { // 윈도우 도우미(작업표시줄 깜빡임)용: 이 컴퓨터에서만 허용, 개수만 알려 줌
+    if (!['127.0.0.1', '::1'].includes(ip)) throw new E(403, 'not_permitted', '서버 컴퓨터에서만 사용할 수 있습니다');
+    let orders = 0, calls = 0, last = 0;
+    for (const [k, v] of store) {
+      const d = v && v.data; if (!d) continue;
+      if (k.startsWith('orders/') && d.status === 'new' && (!d.test || d.payId)) { orders++; last = Math.max(last, Number(d.createdAt) || v.updatedAt || 0); }
+      else if (k.startsWith('calls/') && d.status === 'open' && !d.test) { calls++; last = Math.max(last, Number(d.createdAt) || v.updatedAt || 0); }
+    }
+    return json(res, 200, { pending: orders + calls, orders, calls, last, now: Date.now() });
+  }
   if (m === 'GET' && p === '/api/info') return json(res, 200, { version: curVersion(), supervised: SUPERVISED, port: PORT, addresses: lanAddresses(), startedAt: STARTED, docs: store.size, now: Date.now() });
   json(res, 404, { code: 'not_found' });
 }
