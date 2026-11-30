@@ -1,10 +1,10 @@
 {
- "version": "1.8.1",
+ "version": "1.9.0",
  "files": [
   "server.js",
   "public/index.html",
   "version.json",
   "README.md"
  ],
- "notes": "주문·호출 알림 도우미용 기능 추가(서버가 이 컴퓨터에만 대기 건수를 알려 줌). 윈도우 도우미(order-alert-windows.bat)를 설치하면 다른 창에 가려졌을 때 주문받기 창이 작업표시줄에서 깜빡임"
+ "notes": "QR 결제 토스페이먼츠 1단계(테스트 키): 손님 휴대폰 결제창(LTE에서도 열림, Cloudflare 임시 주소 자동 연결), 서버 승인·금액 확인, 카운터 취소 시 토스 결제 취소(환불). 설정 → QR 결제 → 결제 연결: 토스페이먼츠 → 토스 설정에서 테스트 키 입력"
 }

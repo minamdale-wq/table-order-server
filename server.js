@@ -160,7 +160,7 @@ function applyOps(ops, admin) {
     store.set(o.path, v); ch.push({ p: o.path, v });
   }
   if (ch.length) { journal(ch); broadcast('change', { paths: ch.map(c => c.p) }); }
-  if (ch.some(c => c.p === 'config/main')) setImmediate(() => { try { vState(); } catch (e) { } });
+  if (ch.some(c => c.p === 'config/main')) setImmediate(() => { try { vState(); } catch (e) { } try { tunSync(); } catch (e) { } });
   for (const q of printQ) setImmediate(() => autoPrint(q.path, q.when));
 }
 const sysWrite = ops => { try { applyOps(ops, true); } catch (e) { log('기록 실패', e.message); } };
@@ -2582,8 +2582,32 @@ var qrcode = function() {
 
 return qrcode;
 })();
-const PAY_TTL = 5 * 60 * 1000;
+/* ---------------- QR 결제 ----------------
+   모드(config/main.payment.mode): off(끔) / test(가짜 결제, 매장 와이파이) / toss(토스페이먼츠 결제창)
+   토스 키와 외부 주소 설정은 data/server.json(conf.pay)에만 저장 — 태블릿이 읽는 config/main 이나 GitHub에는 절대 들어가지 않음
+   손님 휴대폰(LTE)이 여는 주소는 '결제 전용 포트'(이 컴퓨터 안에서만 열림)를 Cloudflare 터널로 바깥에 연결한 것.
+   결제 전용 포트에는 결제 화면·결제 결과(성공/실패) 주소만 있고 관리 화면·API는 없음 */
+const PAY_TTL = 5 * 60 * 1000, PAY_TTL_TOSS = 10 * 60 * 1000, PAY_MAX_LIFE = 30 * 60 * 1000;
+const TOSS_API = (process.env.TOD_TOSS_API || 'https://api.tosspayments.com').replace(/\/+$/, '');
+const TOSS_SDK = process.env.TOD_TOSS_SDK || 'https://js.tosspayments.com/v2/standard';
 const payCfg = () => ({ mode: 'off', counter: true, ...((((store.get('config/main') || {}).data || {}).payment) || {}) });
+const tossConf = () => (conf && conf.pay) || {};
+const keyKind = k => /^test_/.test(String(k || '')) ? 'test' : /^live_/.test(String(k || '')) ? 'live' : '';
+const keyHint = k => k ? String(k).slice(0, 8) + '…' + String(k).slice(-4) : '';
+function normBase(u) {
+  u = String(u || '').trim().replace(/\/+$/, ''); if (!u) return '';
+  let x; try { x = new URL(u); } catch (e) { return ''; }
+  if (!/^https?:$/.test(x.protocol) || x.pathname !== '/' && x.pathname !== '' || x.search || x.hash) return '';
+  return x.protocol + '//' + x.host;
+}
+function publicBase() { const c = tossConf(); return c.tunnel === 'manual' ? normBase(c.publicUrl) : (tun.ready ? tun.url : ''); }
+function tossReady() {
+  const c = tossConf();
+  if (!c.clientKey || !c.secretKey) return '토스페이먼츠 키가 아직 없습니다. 설정 → QR 결제 → 토스 설정에서 키를 넣어 주세요';
+  if (keyKind(c.secretKey) !== 'test') return '지금은 테스트 키(test_)로만 결제할 수 있습니다';
+  if (!publicBase()) return tossConf().tunnel === 'manual' ? '외부 주소가 비어 있습니다. 설정 → QR 결제 → 토스 설정을 확인해 주세요' : '외부 연결(터널)이 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요';
+  return '';
+}
 function priceItems(items) {
   if (!Array.isArray(items) || !items.length || items.length > 60) throw new E(400, 'invalid_argument', '장바구니가 비어 있습니다');
   const out = []; let total = 0;
@@ -2607,49 +2631,375 @@ function priceItems(items) {
 }
 function payStart(b, host) {
   const pc = payCfg(); if (pc.mode === 'off') throw new E(400, 'pay_off', 'QR 결제가 꺼져 있습니다');
+  if (!['test', 'toss'].includes(pc.mode)) throw new E(400, 'pay_off', '알 수 없는 결제 연결입니다');
   const cfg = (store.get('config/main') || {}).data || {};
   if (cfg.open === false) throw new E(403, 'store_closed', '지금은 영업 준비 중입니다');
   const tid = String(b.tabletId || ''); const t = store.get('tablets/' + tid);
   if (!/^[\w-]{1,40}$/.test(tid) || !t || !t.data) throw new E(400, 'invalid_argument', '태블릿 정보 오류');
   const { items, total } = priceItems(b.items);
-  const now = Date.now(), pid = 'p' + now.toString(36) + crypto.randomBytes(3).toString('hex');
-  const d = { status: 'pending', provider: pc.mode, tabletId: tid, tabletName: t.data.name || '', place: t.data.place || '', items, total, test: !!t.data.testMode || pc.mode === 'test', createdAt: now, expiresAt: now + PAY_TTL, dateKey: dayKey(new Date(now)) };
+  let base;
+  if (pc.mode === 'toss') { const why = tossReady(); if (why) throw new E(503, 'pay_not_ready', why); base = publicBase(); }
+  else { const h = /^[\w.\-]+(:\d+)?$/.test(String(host || '')) ? host : ('localhost:' + PORT); base = 'http://' + h; }
+  const now = Date.now(), pid = 'p' + now.toString(36) + crypto.randomBytes(8).toString('hex');
+  const live = pc.mode === 'toss' && keyKind(tossConf().secretKey) === 'live';
+  const d = { status: 'pending', provider: pc.mode, tabletId: tid, tabletName: t.data.name || '', place: t.data.place || '', items, total, test: !!t.data.testMode || !live, createdAt: now, expiresAt: now + (pc.mode === 'toss' ? PAY_TTL_TOSS : PAY_TTL), dateKey: dayKey(new Date(now)), payUrl: base + '/pay/' + pid, tries: 0 };
   applyOps([{ op: 'set', path: 'payments/' + pid, data: d }], true);
-  const h = /^[\w.\-]+(:\d+)?$/.test(String(host || '')) ? host : ('localhost:' + PORT);
-  return { id: pid, total, expiresAt: d.expiresAt, payUrl: 'http://' + h + '/pay/' + pid };
+  return { id: pid, total, expiresAt: d.expiresAt, payUrl: d.payUrl, provider: d.provider };
 }
-function payComplete(pid, method) {
+/* 결제 완료 → 주문 생성. force: 토스 승인이 이미 끝난 경우(돈이 나갔으니 시간이 지났어도 반드시 주문을 만듦) */
+function payComplete(pid, method, extra, force) {
   const p = store.get('payments/' + pid); if (!p || !p.data) throw new E(404, 'not_found', '결제를 찾을 수 없습니다');
   const d = p.data; if (d.status === 'paid') return d.orderId;
-  if (d.status !== 'pending') throw new E(409, 'pay_closed', d.status === 'expired' ? '결제 시간이 지났습니다. 태블릿에서 다시 시도해 주세요' : '취소된 결제입니다');
-  if (Date.now() > d.expiresAt) { sysWrite([{ op: 'update', path: 'payments/' + pid, data: { status: 'expired' } }]); throw new E(409, 'pay_closed', '결제 시간이 지났습니다. 태블릿에서 다시 시도해 주세요'); }
+  if (!force) {
+    if (d.status !== 'pending') throw new E(409, 'pay_closed', d.status === 'expired' ? '결제 시간이 지났습니다. 태블릿에서 다시 시도해 주세요' : '취소된 결제입니다');
+    if (Date.now() > d.expiresAt) { sysWrite([{ op: 'update', path: 'payments/' + pid, data: { status: 'expired' } }]); throw new E(409, 'pay_closed', '결제 시간이 지났습니다. 태블릿에서 다시 시도해 주세요'); }
+  }
   const now = Date.now(), oid = 'o' + now.toString(36) + '-' + d.tabletId + '-q';
-  const order = { tabletId: d.tabletId, tabletName: d.tabletName, place: d.place, items: d.items, total: d.total, status: 'new', pay: 'paid', payMethod: method, payId: pid, test: d.test, dateKey: dayKey(new Date(now)), createdAt: now, updatedAt: now, memo: '', log: [{ at: now, t: method + ' 결제 완료 → 주문 (고객 화면)' }] };
-  applyOps([{ op: 'set', path: 'orders/' + oid, data: order }, { op: 'update', path: 'payments/' + pid, data: { status: 'paid', paidAt: now, orderId: oid, method } }], true);
+  const order = { tabletId: d.tabletId, tabletName: d.tabletName, place: d.place, items: d.items, total: d.total, status: 'new', pay: 'paid', payMethod: method, payId: pid, payProvider: d.provider, test: d.test, dateKey: dayKey(new Date(now)), createdAt: now, updatedAt: now, memo: '', log: [{ at: now, t: method + ' 결제 완료 → 주문 (고객 휴대폰)' }] };
+  applyOps([{ op: 'set', path: 'orders/' + oid, data: order }, { op: 'update', path: 'payments/' + pid, data: { status: 'paid', paidAt: now, orderId: oid, method, lastError: null, ...(extra || {}) } }], true);
   log('QR 결제 완료:', d.tabletName || d.tabletId, d.total + '원', '(' + method + ')');
   return oid;
 }
-setInterval(() => { const now = Date.now(), ops = []; for (const [k, v] of store) if (k.startsWith('payments/') && v.data && v.data.status === 'pending' && now > v.data.expiresAt) ops.push({ op: 'update', path: k, data: { status: 'expired' } }); if (ops.length) sysWrite(ops.slice(0, 50)); }, 15000);
+const payDoc = pid => { const x = store.get('payments/' + pid); return x && x.data ? x.data : null; };
+const payUpd = (pid, data) => sysWrite([{ op: 'update', path: 'payments/' + pid, data }]);
+function payCancel(pid, by) {
+  const d = payDoc(pid); if (!d) return { ok: true };
+  if (d.status === 'confirming' || d.status === 'check') return { ok: false, busy: true, message: '휴대폰에서 결제를 확인하는 중이라 지금은 취소할 수 없습니다' };
+  if (d.status === 'pending') applyOps([{ op: 'update', path: 'payments/' + pid, data: { status: 'canceled', canceledAt: Date.now(), canceledBy: by } }], true);
+  return { ok: true, status: (payDoc(pid) || {}).status };
+}
+setInterval(() => {
+  const now = Date.now(), ops = [];
+  for (const [k, v] of store) if (k.startsWith('payments/') && v.data && v.data.status === 'pending' && now > v.data.expiresAt) ops.push({ op: 'update', path: k, data: { status: 'expired' } });
+  if (ops.length) sysWrite(ops.slice(0, 50));
+  tossRecheck().catch(e => log('결제 다시 확인 실패', e.message));
+}, 15000);
+
+/* ---- 토스페이먼츠 API ---- */
+async function tossApi(method, p, body, idem) {
+  const sk = tossConf().secretKey;
+  if (!sk) return { ok: false, status: 0, body: { code: 'NO_KEY', message: '시크릿 키가 없습니다' } };
+  const h = { Authorization: 'Basic ' + Buffer.from(sk + ':').toString('base64') };
+  if (body) h['Content-Type'] = 'application/json';
+  if (idem) h['Idempotency-Key'] = idem;
+  try {
+    const r = await fetch(TOSS_API + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, body: j || {} };
+  } catch (e) { return { ok: false, net: true, status: 0, body: { code: 'NETWORK', message: '토스페이먼츠 서버에 연결하지 못했습니다' } }; }
+}
+const tossMsg = r => String((r && r.body && r.body.message) || '결제 승인에 실패했습니다').slice(0, 200);
+function tossLabel(pay, test) {
+  const m = pay.easyPay && pay.easyPay.provider ? pay.easyPay.provider : (pay.method || '카드');
+  return 'QR결제·' + m + (test ? '(테스트)' : '');
+}
+function tossDoneFor(pay, d) { return !!(pay && pay.status === 'DONE' && pay.orderId === d.tossOrderId && Number(pay.totalAmount) === Number(d.total)); }
+function tossFinish(pid, d, pay) {
+  return payComplete(pid, tossLabel(pay, d.test), { paymentKey: pay.paymentKey, approvedAt: pay.approvedAt || null, receiptUrl: (pay.receipt && pay.receipt.url) || null, tossMethod: pay.method || null }, true);
+}
+const confirming = new Set();
+/* successUrl 로 돌아왔을 때: 금액·주문번호 확인 → 시크릿 키로 승인 → 주문 생성 */
+async function tossSuccess(pid, q) {
+  const d = payDoc(pid);
+  if (!d || d.provider !== 'toss') return;
+  if (d.status === 'paid') return;
+  const paymentKey = String(q.get('paymentKey') || ''), orderId = String(q.get('orderId') || ''), amount = Number(q.get('amount'));
+  if (!paymentKey || paymentKey.length > 200 || !d.tossOrderId || orderId !== d.tossOrderId) return payUpd(pid, { lastError: { code: 'BAD_RETURN', message: '결제 정보가 올바르지 않아 결제하지 않았습니다. 돈은 나가지 않았습니다', at: Date.now() } });
+  if (amount !== Number(d.total)) { log('결제 금액 불일치(승인 안 함):', pid, amount, '≠', d.total); return payUpd(pid, { lastError: { code: 'AMOUNT_MISMATCH', message: '결제 금액이 주문 금액과 달라 결제하지 않았습니다. 돈은 나가지 않았습니다', at: Date.now() } }); }
+  if (d.status !== 'pending') return; // 취소·만료된 결제는 승인하지 않음 (승인 전이라 돈이 나가지 않음)
+  if (Date.now() > d.expiresAt) return payUpd(pid, { status: 'expired' });
+  if (confirming.has(pid)) return;
+  confirming.add(pid);
+  try {
+    applyOps([{ op: 'update', path: 'payments/' + pid, data: { status: 'confirming', paymentKey, stage: 'confirming' } }], true);
+    const idem = 'confirm-' + pid + '-' + crypto.createHash('sha1').update(paymentKey).digest('hex').slice(0, 16);
+    let r = await tossApi('POST', '/v1/payments/confirm', { paymentKey, orderId, amount: d.total }, idem);
+    if (!r.ok && r.body.code === 'ALREADY_PROCESSED_PAYMENT') r = await tossApi('GET', '/v1/payments/' + encodeURIComponent(paymentKey));
+    if (r.net) r = await tossApi('GET', '/v1/payments/orders/' + encodeURIComponent(orderId));
+    const cur = payDoc(pid);
+    if (r.ok && tossDoneFor(r.body, cur)) { tossFinish(pid, cur, r.body); return; }
+    if (r.ok && r.body && r.body.status === 'DONE') { // 승인은 됐는데 금액·주문번호가 다름 → 바로 취소(환불)
+      log('승인 결과가 주문과 달라 자동 취소합니다:', pid, r.body.orderId, r.body.totalAmount);
+      const c = await tossApi('POST', '/v1/payments/' + encodeURIComponent(r.body.paymentKey) + '/cancel', { cancelReason: '주문 금액 불일치 자동 취소' }, 'autocancel-' + pid);
+      return payUpd(pid, { status: c.ok ? 'pending' : 'check', stage: 'opened', lastError: { code: 'AMOUNT_MISMATCH', message: c.ok ? '결제 금액이 달라 바로 취소했습니다. 다시 결제해 주세요' : '결제 금액이 달라 취소를 시도했지만 실패했습니다. 직원에게 알려 주세요', at: Date.now() } });
+    }
+    if (r.net) { log('결제 승인 결과를 알 수 없어 다시 확인합니다:', pid); return payUpd(pid, { status: 'check', checkSince: Date.now(), lastError: { code: 'NETWORK', message: '결제 결과를 확인하는 중입니다. 잠시만 기다려 주세요', at: Date.now() } }); }
+    log('결제 승인 실패:', pid, r.body.code, tossMsg(r));
+    payUpd(pid, { status: 'pending', stage: 'opened', lastError: { code: String(r.body.code || 'FAILED').slice(0, 60), message: tossMsg(r), at: Date.now() } });
+  } finally { confirming.delete(pid); }
+}
+/* 승인 결과를 모를 때(인터넷 끊김 등): 주문번호로 토스에 다시 물어봄 */
+let rechecking = false;
+async function tossRecheck() {
+  if (rechecking) return; rechecking = true;
+  try {
+    for (const [k, v] of store) {
+      const d = v && v.data; if (!k.startsWith('payments/') || !d || d.status !== 'check' || !d.tossOrderId) continue;
+      const pid = k.slice(9), r = await tossApi('GET', '/v1/payments/orders/' + encodeURIComponent(d.tossOrderId));
+      if (r.ok && tossDoneFor(r.body, d)) { tossFinish(pid, d, r.body); continue; }
+      if (!r.net && (r.status === 404 || (r.ok && r.body.status !== 'DONE'))) { payUpd(pid, { status: Date.now() > d.expiresAt ? 'expired' : 'pending', stage: 'opened', lastError: { code: 'NOT_PAID', message: '결제가 완료되지 않았습니다. 다시 결제해 주세요', at: Date.now() } }); continue; }
+      if (Date.now() - (d.checkSince || 0) > 24 * 3600 * 1000) payUpd(pid, { status: 'expired', lastError: { code: 'UNKNOWN', message: '결제 결과를 확인하지 못했습니다', at: Date.now() } });
+    }
+  } finally { rechecking = false; }
+}
+/* 손님이 휴대폰에서 '결제하기'를 누름 → 토스 주문번호 발급, 남은 시간 연장 */
+function tossBegin(pid) {
+  const d = payDoc(pid); if (!d || d.provider !== 'toss') throw new E(404, 'not_found', '결제를 찾을 수 없습니다');
+  if (d.status !== 'pending' || Date.now() > d.expiresAt) throw new E(409, 'pay_closed', d.status === 'paid' ? '이미 결제된 주문입니다' : '결제할 수 없는 상태입니다. 태블릿에서 다시 시도해 주세요');
+  const why = tossReady(); if (why && !/외부/.test(why)) throw new E(503, 'pay_not_ready', '지금은 결제할 수 없습니다. 직원에게 알려 주세요');
+  if ((d.tries || 0) >= 20) throw new E(429, 'too_many', '결제 시도가 너무 많습니다. 태블릿에서 다시 시작해 주세요');
+  const tries = (d.tries || 0) + 1, tossOrderId = pid + '_' + tries, now = Date.now();
+  const expiresAt = Math.min(d.createdAt + PAY_MAX_LIFE, Math.max(d.expiresAt, now + PAY_TTL_TOSS));
+  applyOps([{ op: 'update', path: 'payments/' + pid, data: { tries, tossOrderId, stage: 'paying', expiresAt, lastError: null } }], true);
+  const first = d.items[0] ? d.items[0].name : '주문', more = d.items.reduce((s, it) => s + it.qty, 0) - (d.items[0] ? d.items[0].qty : 0);
+  const orderName = (String(first).slice(0, 60) + (more > 0 ? ' 외 ' + more + '건' : (d.items[0] && d.items[0].qty > 1 ? ' ' + d.items[0].qty + '개' : ''))).slice(0, 100);
+  return { orderId: tossOrderId, amount: d.total, orderName };
+}
+/* 카운터에서 QR 결제 주문을 취소 → 토스 결제 취소(환불) */
+async function payRefund(oid, reason) {
+  const o = store.get('orders/' + oid); if (!o || !o.data) throw new E(404, 'not_found', '주문을 찾을 수 없습니다');
+  const od = o.data; if (od.pay === 'refunded') return { ok: true, already: true };
+  if (od.pay !== 'paid' || !od.payId) throw new E(400, 'not_paid', 'QR로 결제된 주문이 아닙니다');
+  const d = payDoc(od.payId); if (!d) throw new E(404, 'not_found', '결제 기록을 찾을 수 없습니다');
+  const why = String(reason || '').trim().slice(0, 150) || '매장 취소';
+  if (d.provider === 'toss' && d.status !== 'refunded') {
+    if (!d.paymentKey) throw new E(409, 'no_key', '결제 키가 없어 취소할 수 없습니다. 토스페이먼츠 상점관리자에서 취소해 주세요');
+    const r = await tossApi('POST', '/v1/payments/' + encodeURIComponent(d.paymentKey) + '/cancel', { cancelReason: why }, 'cancel-' + od.payId);
+    const done = (r.ok && ['CANCELED', 'PARTIAL_CANCELED'].includes(r.body.status)) || r.body.code === 'ALREADY_CANCELED_PAYMENT';
+    if (!done) { log('결제 취소 실패:', oid, r.body.code, tossMsg(r)); throw new E(502, 'refund_failed', '카드 결제 취소에 실패했습니다: ' + String(r.body.message || r.body.code || '알 수 없는 오류').slice(0, 150)); }
+  }
+  const now = Date.now();
+  applyOps([
+    { op: 'update', path: 'orders/' + oid, data: { status: 'canceled', pay: 'refunded', cancelReason: why, updatedAt: now, log: [...(od.log || []).slice(-30), { at: now, t: '취소 · 결제 취소(환불) 완료: ' + why }] } },
+    { op: 'update', path: 'payments/' + od.payId, data: { status: 'refunded', refundedAt: now, refundReason: why } }
+  ], true);
+  log('QR 결제 취소(환불):', od.tabletName || od.tabletId, od.total + '원', why);
+  return { ok: true };
+}
+
+/* ---- 손님 휴대폰 결제 화면 ---- */
 const payEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function payPage(pid) {
-  const p = store.get('payments/' + pid); const d = p && p.data;
+  const d = payDoc(pid);
   const cfg = (store.get('config/main') || {}).data || {}; const nm = payEsc(cfg.storeName || '테이블 오더');
   const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
-  const head = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + nm + ' 결제</title><style>body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#f6f1e7;color:#1f2a24}main{max-width:460px;margin:0 auto;padding:22px}h1{font-size:20px;margin:0 0 4px}.room{color:#6b6b6b;margin-bottom:16px}.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 6px 20px -12px #0004;margin-bottom:14px}.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed #e5ddd0}.row:last-child{border:0}.row small{display:block;color:#8a8a8a}.tot{font-size:22px;font-weight:800;display:flex;justify-content:space-between}.btn{display:block;width:100%;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:800;margin-top:10px}.pay{background:#1f6b42;color:#fff}.ghost{background:#efe6d6;color:#3b3b3b}.test{background:#fff4d6;color:#7a5a00;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}.msg{text-align:center;font-size:18px;font-weight:800;padding:30px 0}</style></head><body><main><h1>' + nm + '</h1>';
+  const st = d && d.status === 'pending' && Date.now() > d.expiresAt ? 'expired' : d && d.status;
+  const refresh = st === 'confirming' || st === 'check' ? '<meta http-equiv="refresh" content="2">' : '';
+  const head = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">' + refresh + '<title>' + nm + ' 결제</title><style>body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#f6f1e7;color:#1f2a24}main{max-width:460px;margin:0 auto;padding:22px}h1{font-size:20px;margin:0 0 4px}.room{color:#6b6b6b;margin-bottom:16px}.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 6px 20px -12px #0004;margin-bottom:14px}.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed #e5ddd0}.row:last-child{border:0}.row small{display:block;color:#8a8a8a}.tot{font-size:22px;font-weight:800;display:flex;justify-content:space-between}.btn{display:block;width:100%;border:0;border-radius:999px;padding:16px;font-size:17px;font-weight:800;margin-top:10px;cursor:pointer}.btn:disabled{opacity:.5}.pay{background:#1f6b42;color:#fff}.ghost{background:#efe6d6;color:#3b3b3b}.test{background:#fff4d6;color:#7a5a00;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}.err{background:#fde8e6;color:#9b2b1f;border-radius:12px;padding:10px 12px;font-size:15px;margin-bottom:12px}.msg{text-align:center;font-size:18px;font-weight:800;padding:30px 0}.fine{color:#8a8a8a;font-size:13px;text-align:center;margin-top:14px}</style></head><body><main><h1>' + nm + '</h1>';
   if (!d) return head + '<div class="msg">결제 정보를 찾을 수 없습니다.</div></main></body></html>';
-  const st = d.status === 'pending' && Date.now() > d.expiresAt ? 'expired' : d.status;
   let h = head + '<div class="room">' + payEsc(d.tabletName || d.place || '') + ' 주문</div>';
   h += '<div class="card">' + d.items.map(it => '<div class="row"><span>' + payEsc(it.name) + ' × ' + it.qty + (it.opts && it.opts.length ? '<small>' + payEsc(it.opts.map(o => o.n).join(', ')) + '</small>' : '') + '</span><b>' + won(it.unit * it.qty) + '</b></div>').join('') + '</div><div class="card tot"><span>결제 금액</span><span>' + won(d.total) + '</span></div>';
-  if (st === 'paid') return h + '<div class="msg">✓ 결제가 완료됐습니다.<br>주문이 매장으로 들어갔어요.</div></main></body></html>';
-  if (st !== 'pending') return h + '<div class="msg">' + (st === 'expired' ? '결제 시간이 지났습니다.<br>태블릿에서 다시 결제해 주세요.' : '취소된 결제입니다.') + '</div></main></body></html>';
-  if (d.provider === 'test') h += '<div class="test">⚠ 테스트 결제입니다. 실제로 돈이 나가지 않습니다. 실제 결제는 포스 연동(또는 결제 회사 가입) 후 열립니다.</div><form method="post" action="/pay/' + pid + '/test"><button class="btn pay">테스트 결제하기</button></form>';
-  else h += '<div class="test">결제 연동 준비 중입니다. 카운터에서 결제해 주세요.</div>';
-  return h + '<form method="post" action="/pay/' + pid + '/cancel"><button class="btn ghost">결제 취소</button></form></main></body></html>';
+  const errBox = d.lastError && d.lastError.message ? '<div class="err">' + payEsc(d.lastError.message) + '</div>' : '';
+  if (st === 'paid') return h + '<div class="msg">✓ 결제가 완료됐습니다.<br>주문이 매장으로 들어갔어요.</div>' + (d.receiptUrl && /^https:\/\//.test(d.receiptUrl) ? '<a class="btn ghost" style="text-align:center;text-decoration:none" href="' + payEsc(d.receiptUrl) + '" target="_blank" rel="noopener">카드 영수증 보기</a>' : '') + '</main></body></html>';
+  if (st === 'refunded') return h + '<div class="msg">결제가 취소(환불)됐습니다.</div></main></body></html>';
+  if (st === 'confirming' || st === 'check') return h + errBox + '<div class="msg">결제를 확인하는 중입니다…<br><small style="font-weight:400">이 화면을 닫지 말고 잠시만 기다려 주세요</small></div></main></body></html>';
+  if (st !== 'pending') return h + errBox + '<div class="msg">' + (st === 'expired' ? '결제 시간이 지났습니다.<br>태블릿에서 다시 결제해 주세요.' : '취소된 결제입니다.') + '</div>' + (d.provider === 'toss' ? '<div class="fine">결제가 끝나지 않았으므로 돈은 나가지 않았습니다.</div>' : '') + '</main></body></html>';
+  const cancelBtn = '<form method="post" action="/pay/' + pid + '/cancel"><button class="btn ghost">결제 취소</button></form>';
+  if (d.provider === 'test') return h + '<div class="test">⚠ 테스트 결제입니다. 실제로 돈이 나가지 않습니다.</div><form method="post" action="/pay/' + pid + '/test"><button class="btn pay">테스트 결제하기</button></form>' + cancelBtn + '</main></body></html>';
+  if (d.provider !== 'toss') return h + '<div class="test">결제 연동 준비 중입니다. 카운터에서 결제해 주세요.</div>' + cancelBtn + '</main></body></html>';
+  const ck = tossConf().clientKey || '';
+  h += (d.test ? '<div class="test">⚠ 토스페이먼츠 <b>테스트 결제</b>입니다. 카드 정보를 넣어도 실제로 돈이 나가지 않습니다.</div>' : '') + errBox;
+  h += '<button class="btn pay" id="go" disabled>' + won(d.total) + ' 결제하기</button>' + cancelBtn + '<div class="fine">토스페이먼츠 결제창으로 안전하게 결제됩니다</div>';
+  h += '<script src="' + payEsc(TOSS_SDK) + '"></script><script>(function(){var b=document.getElementById("go"),ck=' + JSON.stringify(ck) + ',pid=' + JSON.stringify(pid) + ';' +
+    'function err(m){var e=document.querySelector(".err");if(!e){e=document.createElement("div");e.className="err";b.parentNode.insertBefore(e,b)}e.textContent=m}' +
+    'var pay=null;try{pay=TossPayments(ck).payment({customerKey:TossPayments.ANONYMOUS});b.disabled=false}catch(e){err("결제창을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요")}' +
+    'b.onclick=async function(){if(!pay)return;b.disabled=true;try{var r=await fetch("/pay/"+pid+"/begin",{method:"POST"});var j=await r.json().catch(function(){return{}});if(!r.ok){err(j.message||"결제를 시작하지 못했습니다");if(r.status===409)location.reload();b.disabled=false;return}' +
+    'await pay.requestPayment({method:"CARD",amount:{currency:"KRW",value:j.amount},orderId:j.orderId,orderName:j.orderName,successUrl:location.origin+"/pay/"+pid+"/ok",failUrl:location.origin+"/pay/"+pid+"/fail",card:{useEscrow:false,flowMode:"DEFAULT",useCardPoint:false,useAppCardOnly:false}})}' +
+    'catch(e){err(e&&e.code==="USER_CANCEL"?"결제를 그만두셨어요. 다시 결제하려면 버튼을 눌러 주세요":((e&&e.message)||"결제창을 열지 못했습니다"))}b.disabled=false}})()</script>';
+  return h + '</main></body></html>';
 }
 function payQrSvg(pid, host) {
-  const h = /^[\w.\-]+(:\d+)?$/.test(String(host || '')) ? host : ('localhost:' + PORT);
-  const q = qrcodeLib(0, 'M'); q.addData('http://' + h + '/pay/' + pid); q.make();
+  const d = payDoc(pid);
+  let url = d && d.payUrl;
+  if (!url) { const h = /^[\w.\-]+(:\d+)?$/.test(String(host || '')) ? host : ('localhost:' + PORT); url = 'http://' + h + '/pay/' + pid; }
+  const q = qrcodeLib(0, 'M'); q.addData(url); q.make();
   return q.createSvgTag({ cellSize: 8, margin: 2 });
+}
+/* 결제 화면 주소들. pub=true 는 바깥(터널)에서 들어온 요청: 결제 화면과 결과 주소만 허용 */
+async function payRoute(req, res, u, pub) {
+  const p = u.pathname, m = req.method;
+  const mm = /^\/pay\/(p[a-z0-9]{6,40})(\/(test|cancel|qr\.svg|begin|ok|fail))?$/.exec(p);
+  if (!mm) return false;
+  const pid = mm[1], act = mm[3];
+  const back = () => { res.writeHead(303, { Location: '/pay/' + pid, 'Cache-Control': 'no-store' }); res.end(); };
+  if (m === 'GET' && act === 'qr.svg' && !pub) { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' }); res.end(payQrSvg(pid, req.headers.host)); return true; }
+  if (m === 'POST' && act === 'test' && !pub) { const d = payDoc(pid); if (d && d.provider === 'test') { try { payComplete(pid, 'QR결제(테스트)'); } catch (e) { } } back(); return true; }
+  if (m === 'POST' && act === 'cancel') { payCancel(pid, 'phone'); back(); return true; }
+  if (m === 'POST' && act === 'begin') { json(res, 200, tossBegin(pid)); return true; }
+  if (m === 'GET' && act === 'ok') { await tossSuccess(pid, u.searchParams); back(); return true; }
+  if (m === 'GET' && act === 'fail') {
+    const d = payDoc(pid), code = String(u.searchParams.get('code') || '').slice(0, 60);
+    if (d && d.status === 'pending') payUpd(pid, { stage: 'opened', lastError: { code, message: code === 'PAY_PROCESS_CANCELED' ? '결제를 그만두셨어요. 다시 결제하려면 버튼을 눌러 주세요' : String(u.searchParams.get('message') || '결제에 실패했습니다').slice(0, 200), at: Date.now() } });
+    back(); return true;
+  }
+  if (m === 'GET' && !act) {
+    const d = payDoc(pid); if (d && d.status === 'pending' && !d.stage) payUpd(pid, { stage: 'opened' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' }); res.end(payPage(pid)); return true;
+  }
+  return false;
+}
+
+/* ---- 결제 전용 포트 (이 컴퓨터 안에서만: 127.0.0.1) ---- */
+let pubPort = 0;
+const pubServer = http.createServer((req, res) => {
+  res.setTimeout(60000, () => { try { res.destroy(); } catch (e) { } });
+  (async () => {
+    const u = new URL(req.url, 'http://local');
+    if (req.method === 'GET' && u.pathname === '/pay/health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('ok ' + String(u.searchParams.get('t') || '').replace(/[^\w-]/g, '').slice(0, 40)); }
+    if (await payRoute(req, res, u, true) !== false) return;
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('not found');
+  })().catch(e => { if (e instanceof E) return json(res, e.status, { code: e.code, message: e.message }); log('결제 화면 오류:', e && e.stack || e); json(res, 500, { code: 'upstream_error', message: '서버 오류' }); });
+});
+function pubListen() {
+  const cands = [Number(process.env.TOD_PAY_PORT) || 0, 8766, 8767, 8768, 18766, 28766].filter((v, i, a) => v && a.indexOf(v) === i);
+  let i = 0;
+  const go = () => {
+    if (i >= cands.length) { log('결제 전용 포트를 열지 못했습니다'); return; }
+    const pt = cands[i++];
+    const onErr = e => { pubServer.removeListener('listening', onOk); if (e.code === 'EADDRINUSE' || e.code === 'EACCES') return go(); log('결제 전용 포트 오류:', e.message); };
+    const onOk = () => { pubServer.removeListener('error', onErr); pubServer.on('error', e => log('결제 전용 포트 오류:', e.message)); pubPort = pt; log('결제 전용 포트: 127.0.0.1:' + pt + ' (외부 연결용, 결제 화면만 열림)'); tunSync(); };
+    pubServer.once('error', onErr); pubServer.once('listening', onOk);
+    pubServer.listen(pt, '127.0.0.1');
+  };
+  go();
+}
+
+/* ---- Cloudflare 빠른 터널: 결제 전용 포트를 https://….trycloudflare.com 주소로 바깥에 연결 ---- */
+const { spawn } = require('child_process');
+const tun = { proc: null, url: '', ready: false, state: 'off', err: '', fails: 0, timer: null, busy: false, lines: [] };
+const BIN = path.join(DATA, 'bin'), TUN_PID = path.join(DATA, 'tunnel.pid');
+const tunWanted = () => pubPort > 0 && payCfg().mode === 'toss' && tossConf().tunnel !== 'manual' && !process.env.TOD_NO_TUNNEL;
+function tunSync() {
+  if (tunWanted()) { if (!tun.proc && !tun.timer && !tun.busy) tunStart(); }
+  else tunStop();
+}
+function tunStop() {
+  if (tun.timer) { clearTimeout(tun.timer); tun.timer = null; }
+  if (tun.proc) { try { tun.proc.kill(); } catch (e) { } }
+  tun.proc = null; tun.url = ''; tun.ready = false; tun.state = 'off'; tun.fails = 0;
+  try { fs.unlinkSync(TUN_PID); } catch (e) { }
+}
+function killStrayTunnel() { // 서버가 갑자기 꺼졌을 때 남은 예전 터널 정리 (cloudflared 인 경우에만)
+  let pid = 0; try { pid = Number(fs.readFileSync(TUN_PID, 'utf8')); } catch (e) { return; }
+  try { fs.unlinkSync(TUN_PID); } catch (e) { }
+  if (!pid) return;
+  try {
+    let isCf = false;
+    if (process.platform === 'win32') { const r = spawnSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 10000 }); isCf = /cloudflared/i.test(r.stdout || ''); }
+    else { try { isCf = /cloudflared/.test(fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8')); } catch (e) { } }
+    if (isCf) { process.kill(pid); log('남아 있던 예전 터널을 정리했습니다'); }
+  } catch (e) { }
+}
+async function cfBinary() {
+  const local = path.join(BIN, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+  if (fs.existsSync(local) && fs.statSync(local).size > 1e6) return local;
+  const r = spawnSync('cloudflared', ['--version'], { windowsHide: true, timeout: 10000 });
+  if (r.status === 0) return 'cloudflared';
+  const asset = ({ win32: { x64: 'cloudflared-windows-amd64.exe', ia32: 'cloudflared-windows-386.exe', arm64: 'cloudflared-windows-amd64.exe' }, linux: { x64: 'cloudflared-linux-amd64', arm64: 'cloudflared-linux-arm64', arm: 'cloudflared-linux-arm' } }[process.platform] || {})[process.arch];
+  if (!asset) throw new Error(process.platform === 'darwin' ? '맥에서는 터미널에서 brew install cloudflared 로 설치해 주세요' : '이 컴퓨터에서는 터널 프로그램을 자동으로 받을 수 없습니다');
+  tun.state = 'downloading'; log('외부 연결 프로그램(cloudflared)을 받는 중…');
+  const res = await fetch('https://github.com/cloudflare/cloudflared/releases/latest/download/' + asset, { signal: AbortSignal.timeout(300000) });
+  if (!res.ok) throw new Error('받기 실패 HTTP ' + res.status);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 5e6) throw new Error('받은 파일이 올바르지 않습니다');
+  fs.mkdirSync(BIN, { recursive: true });
+  const tmp = local + '.part'; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, local);
+  try { fs.chmodSync(local, 0o755); } catch (e) { }
+  log('cloudflared 받기 완료:', (buf.length / 1048576).toFixed(1) + 'MB');
+  return local;
+}
+async function tunStart() {
+  tun.busy = true; tun.err = ''; tun.ready = false; tun.url = '';
+  let bin;
+  try { tun.state = 'starting'; bin = await cfBinary(); }
+  catch (e) { tun.busy = false; tun.state = 'error'; tun.err = e.message; log('외부 연결 준비 실패:', e.message); return tunRetry(); }
+  tun.busy = false;
+  if (!tunWanted()) { tun.state = 'off'; return; }
+  tun.state = 'starting'; tun.lines = [];
+  const pr = spawn(bin, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + pubPort], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  tun.proc = pr;
+  try { fs.writeFileSync(TUN_PID, String(pr.pid || '')); } catch (e) { }
+  const onOut = c => {
+    for (const line of String(c).split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      tun.lines.push(line.slice(0, 300)); if (tun.lines.length > 30) tun.lines.shift();
+      const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(line);
+      if (m && !tun.url) { tun.url = m[0]; log('외부 연결 주소:', tun.url); setTimeout(() => { if (tun.proc === pr && tun.url && !tun.ready) { tun.ready = true; tun.state = 'ready'; } }, 20000); }
+      if (tun.url && !tun.ready && /Registered tunnel connection|Connection [0-9a-f-]+ registered/i.test(line)) { tun.ready = true; tun.state = 'ready'; tun.fails = 0; log('외부 연결 준비 완료'); }
+    }
+  };
+  pr.stdout.on('data', onOut); pr.stderr.on('data', onOut);
+  pr.on('error', e => { tun.err = e.message; });
+  pr.on('exit', code => {
+    if (tun.proc !== pr) return;
+    tun.proc = null; tun.ready = false; tun.url = '';
+    try { fs.unlinkSync(TUN_PID); } catch (e) { }
+    if (!tunWanted()) { tun.state = 'off'; return; }
+    tun.state = 'error'; tun.err = tun.err || ('터널이 멈췄습니다 (코드 ' + code + ') ' + (tun.lines.slice(-1)[0] || '')).slice(0, 300);
+    log('외부 연결이 끊겼습니다:', tun.err); tunRetry();
+  });
+}
+function tunRetry() {
+  if (!tunWanted() || tun.timer) return;
+  tun.fails++; const wait = Math.min(300, 10 * 2 ** Math.min(5, tun.fails - 1)) * 1000;
+  tun.timer = setTimeout(() => { tun.timer = null; tunSync(); }, wait);
+}
+process.on('exit', () => { if (tun.proc) { try { tun.proc.kill(); } catch (e) { } } });
+
+/* ---- 설정 화면용 (관리 PIN 필요) ---- */
+function paySetupInfo() {
+  const c = tossConf();
+  return {
+    clientKey: c.clientKey || '', secretSet: !!c.secretKey, secretHint: keyHint(c.secretKey), keyKind: keyKind(c.secretKey),
+    tunnel: c.tunnel === 'manual' ? 'manual' : 'cloudflare', publicUrl: c.tunnel === 'manual' ? normBase(c.publicUrl) : '',
+    tun: { state: tun.state, url: tun.url, ready: tun.ready, err: tun.err },
+    base: publicBase(), pubPort, ready: !tossReady(), why: tossReady(), mode: payCfg().mode
+  };
+}
+function paySetupSave(b) {
+  conf.pay = { ...(conf.pay || {}) };
+  if (b.clientKey !== undefined) {
+    const k = String(b.clientKey || '').trim();
+    if (k && !/^test_ck_[A-Za-z0-9_]{6,120}$/.test(k)) throw new E(400, 'invalid_key', /^test_gck_/.test(k) ? '결제위젯 키입니다. 개발자센터 → API 키 → "API 개별 연동 키"의 클라이언트 키(test_ck_…)를 넣어 주세요' : /^live_/.test(k) ? '실결제 키(live_)는 2단계에서 엽니다. 지금은 테스트 키(test_ck_…)를 넣어 주세요' : '클라이언트 키는 test_ck_ 로 시작합니다');
+    conf.pay.clientKey = k;
+  }
+  if (b.secretKey !== undefined && String(b.secretKey).trim()) {
+    const k = String(b.secretKey).trim();
+    if (!/^test_sk_[A-Za-z0-9_]{6,120}$/.test(k)) throw new E(400, 'invalid_key', /^test_gsk_/.test(k) ? '결제위젯 키입니다. "API 개별 연동 키"의 시크릿 키(test_sk_…)를 넣어 주세요' : /^live_/.test(k) ? '실결제 키(live_)는 2단계에서 엽니다. 지금은 테스트 키(test_sk_…)를 넣어 주세요' : '시크릿 키는 test_sk_ 로 시작합니다');
+    conf.pay.secretKey = k;
+  }
+  if (b.clearKeys) { delete conf.pay.clientKey; delete conf.pay.secretKey; }
+  if (b.tunnel !== undefined) conf.pay.tunnel = b.tunnel === 'manual' ? 'manual' : 'cloudflare';
+  if (b.publicUrl !== undefined) {
+    const v = String(b.publicUrl || '').trim();
+    if (v && !normBase(v)) throw new E(400, 'invalid_url', '외부 주소 형식이 올바르지 않습니다 (예: https://pay.example.com)');
+    if (v && !/^https:/.test(v)) throw new E(400, 'invalid_url', '외부 주소는 https:// 로 시작해야 합니다');
+    conf.pay.publicUrl = normBase(v);
+  }
+  saveConf(); log('QR 결제(토스) 설정을 바꿨습니다'); tunSync();
+  return paySetupInfo();
+}
+async function payVerify() {
+  const out = { key: null, pub: null };
+  if (!tossConf().secretKey) out.key = { ok: false, msg: '시크릿 키가 없습니다' };
+  else {
+    const r = await tossApi('GET', '/v1/payments/orders/tod-keycheck-' + crypto.randomBytes(4).toString('hex'));
+    if (r.net) out.key = { ok: false, msg: '토스페이먼츠 서버에 연결하지 못했습니다 (인터넷 확인)' };
+    else if (r.status === 404) out.key = { ok: true, msg: '시크릿 키 확인됨 (' + (keyKind(tossConf().secretKey) === 'test' ? '테스트 키' : '실결제 키') + ')' };
+    else if (r.status === 401 || /UNAUTHORIZED|INVALID_API_KEY/.test(r.body.code || '')) out.key = { ok: false, msg: '시크릿 키가 맞지 않습니다: ' + tossMsg(r) };
+    else out.key = { ok: r.ok, msg: tossMsg(r) };
+  }
+  const base = publicBase();
+  if (!base) out.pub = { ok: false, msg: tossReady() || '외부 주소가 없습니다' };
+  else {
+    const tok = crypto.randomBytes(6).toString('hex');
+    try {
+      const r = await fetch(base + '/pay/health?t=' + tok, { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+      const t = await r.text();
+      out.pub = t.includes(tok) ? { ok: true, msg: '외부에서 결제 화면이 열립니다: ' + base } : { ok: false, msg: '외부 주소가 이 서버로 연결되지 않습니다 (HTTP ' + r.status + ')' };
+    } catch (e) { out.pub = { ok: false, msg: '외부 주소에 연결하지 못했습니다: ' + (e.cause && e.cause.code || e.message) }; }
+  }
+  return out;
 }
 
 /* ---------------- 동영상 같이 보기: 주문용 태블릿 6대가 같은 영상·같은 장면 ----------------
@@ -2850,15 +3200,12 @@ async function handle(req, res) {
   }
   if (m === 'POST' && p === '/api/vnext') { const b = await body(req); return json(res, 200, { state: b && b.n != null ? vAdvance(b) : vState(), now: Date.now() }); }
   if (m === 'POST' && p === '/api/pay/start') { const b = await body(req); return json(res, 200, payStart(b, req.headers.host)); }
-  if (m === 'POST' && p === '/api/pay/cancel') { const b = await body(req); const x = store.get('payments/' + String(b.id || '')); if (x && x.data && x.data.status === 'pending') applyOps([{ op: 'update', path: 'payments/' + String(b.id), data: { status: 'canceled', canceledAt: Date.now() } }], true); return json(res, 200, { ok: true }); }
-  { const mm = /^\/pay\/(p[a-z0-9]{6,30})(\/(test|cancel|qr\.svg))?$/.exec(p);
-    if (mm) {
-      const pid = mm[1], act = mm[3];
-      if (m === 'GET' && act === 'qr.svg') { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' }); return res.end(payQrSvg(pid, req.headers.host)); }
-      if (m === 'POST' && act === 'test') { const x = store.get('payments/' + pid); if (x && x.data && x.data.provider === 'test') { try { payComplete(pid, 'QR결제(테스트)'); } catch (e) { } } res.writeHead(303, { Location: '/pay/' + pid }); return res.end(); }
-      if (m === 'POST' && act === 'cancel') { const x = store.get('payments/' + pid); if (x && x.data && x.data.status === 'pending') applyOps([{ op: 'update', path: 'payments/' + pid, data: { status: 'canceled', canceledAt: Date.now() } }], true); res.writeHead(303, { Location: '/pay/' + pid }); return res.end(); }
-      if (m === 'GET' && !act) { const html = payPage(pid); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(html); }
-    } }
+  if (m === 'POST' && p === '/api/pay/cancel') { const b = await body(req); return json(res, 200, payCancel(String(b.id || ''), 'tablet')); }
+  if (m === 'GET' && p === '/api/pay/setup') { needAdmin(req, ip); return json(res, 200, paySetupInfo()); }
+  if (m === 'POST' && p === '/api/pay/setup') { needAdmin(req, ip); return json(res, 200, paySetupSave(await body(req))); }
+  if (m === 'POST' && p === '/api/pay/verify') { needAdmin(req, ip); return json(res, 200, await payVerify()); }
+  if (m === 'POST' && p === '/api/pay/refund') { needAdmin(req, ip); const b = await body(req); return json(res, 200, await payRefund(String(b.id || ''), b.reason)); }
+  if (p.startsWith('/pay/') && await payRoute(req, res, u, false) !== false) return;
   if (m === 'GET' && p === '/api/tts') {
     const t = String(u.searchParams.get('t') || '').slice(0, 120);
     if (!ttsAllowed(t)) throw new E(403, 'not_permitted', '허용되지 않은 문구');
@@ -3196,6 +3543,7 @@ function tryListen(i) {
   server.listen(PORT, '0.0.0.0');
 }
 tryListen(0);
+killStrayTunnel(); pubListen();
 /* 준비 중 화면 기본 그림이 없으면 받아 둠 (예전 버전에서 업데이트한 경우) */
 // 준비 중 화면 기본 그림: 이 버전에 맞는 그림이 아니면 GitHub에서 받아 바꿈
 const CLOSED_SHA1 = '6db00d0272d9006aec90c855e628f7e491c88de1';

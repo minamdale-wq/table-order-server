@@ -419,6 +419,7 @@ html.cx #xsnow{bottom:var(--vidh,40vh)}
 @keyframes xfall{to{transform:translate3d(var(--dx,20px),112vh,0)}}
 @media (prefers-reduced-motion:reduce){#xsnow{display:none}}
 /*XM-END*/
+#qrstage.bad{background:#fde8e6;color:#9b2b1f;border-color:#f3c2bb}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=(c.closest('table').rows[0].cells[i]||{}).textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <div id="app"><div class="splash">불러오는 중…</div></div>
 <script>/* 화면 엔진(웹뷰)이 너무 오래돼 화면이 안 뜨면 원인을 보여 준다 (옛 문법으로 작성) */
@@ -926,6 +927,24 @@ function optModal(){const c=S.mctx,m=menuById(c.mid);if(!m){closeModal();return}
 function addLine(mid,opts,qty){const k=mid+'|'+JSON.stringify(opts);const ex=S.cart.find(l=>l.k===k);if(ex)ex.qty+=qty;else S.cart.push({k,mid,name:(menuById(mid)||{}).name||'',opts,qty});S.pendingId=null;renderCart()}
 const payCfgC=()=>({mode:'off',counter:true,...((S.config||{}).payment||{})});
 const payOn=()=>!!window.TOD_API&&payCfgC().mode!=='off';
+const payProvC=()=>{const pm=payCfgC();return pm.mode!=='off'?pm.mode:(pm.prov||'test')};
+function payStatText(){const x=S.paySetup;if(Date.now()-(S.paySetupAt||0)>5000)setTimeout(loadPaySetup,0);if(!x)return '토스 연결 상태 확인 중…';
+ const t=x.tunnel==='manual'?'직접 입력한 주소':({off:'꺼짐 (QR 결제를 켜면 연결)',downloading:'연결 프로그램 받는 중…',starting:'연결 중…',ready:'연결됨',error:'오류 — '+(x.tun.err||'')}[x.tun.state]||x.tun.state);
+ return (x.secretSet&&x.clientKey?'✓ 키 저장됨 ('+(x.keyKind==='test'?'테스트 키':'실결제 키')+')':'✗ 키 없음')+' · 외부 연결: '+esc(t)+(x.ready?' · <b>결제 가능</b>':x.why?' · <b>'+esc(x.why)+'</b>':'')}
+async function loadPaySetup(){if(!window.TOD_API||S.paySetupBusy)return;S.paySetupBusy=true;S.paySetupAt=Date.now();try{S.paySetup=await window.TOD_API('/api/pay/setup')}catch(e){S.paySetup=null}finally{S.paySetupBusy=false}
+ const el=$('#payStat');if(el)el.innerHTML=S.paySetup?payStatText():'상태를 불러오지 못했습니다 (관리 PIN 확인)';if(S.mctx&&S.mctx.type==='tossset')tossStatus()}
+function tossSetModal(){const x=S.paySetup||{};S.mctx={type:'tossset',ck:x.clientKey||'',sk:'',tunnel:x.tunnel||'cloudflare',url:x.publicUrl||''};const c=S.mctx;
+ openModal(`<h2>토스페이먼츠 설정 (1단계 · 테스트)</h2>
+ <div class="notice">토스페이먼츠 <b>개발자센터 → API 키 → API 개별 연동 키</b>의 <b>테스트</b> 키를 넣어 주세요. 결제위젯 키(test_gck_)가 아닙니다. 키는 이 매장 서버 컴퓨터(data 폴더)에만 저장되고 화면·GitHub에는 올라가지 않습니다.</div>
+ <div class="form"><label class="full">클라이언트 키<input data-f="ck" value="${esc(c.ck)}" placeholder="test_ck_…" autocomplete="off" spellcheck="false"></label>
+ <label class="full">시크릿 키<input data-f="sk" type="password" value="" placeholder="${x.secretSet?'저장됨 '+esc(x.secretHint)+' · 바꿀 때만 입력':'test_sk_…'}" autocomplete="new-password" spellcheck="false"></label>
+ <label class="full">외부 주소 (손님 휴대폰이 여는 주소)<select data-f="tunnel"><option value="cloudflare"${c.tunnel!=='manual'?' selected':''}>자동 · Cloudflare 무료 임시 주소 (가입 필요 없음)</option><option value="manual"${c.tunnel==='manual'?' selected':''}>직접 입력 · 내 도메인·고정 터널</option></select></label>
+ <label class="full">직접 입력 주소 (직접 입력일 때만)<input data-f="url" value="${esc(c.url)}" placeholder="https://pay.example.com" autocomplete="off" spellcheck="false"></label></div>
+ <div class="notice" id="tossStat"></div>
+ <div class="mfoot"><button class="btn ghost" data-act="close">닫기</button><button class="btn ghost" data-act="tossverify">연결 확인</button><button class="btn" data-act="tosssave">저장</button></div>`,'big');tossStatus()}
+function tossStatus(){const el=$('#tossStat');if(!el)return;const x=S.paySetup;if(!x){el.textContent='상태를 불러오는 중…';return}
+ el.innerHTML=payStatText()+(x.base?'<br>지금 외부 주소: '+esc(x.base):'')+(S.tossVerify?'<br>'+S.tossVerify:'');
+ clearTimeout(S.tossT);S.tossT=setTimeout(()=>{if(S.mctx&&S.mctx.type==='tossset')loadPaySetup()},4000)}
 async function qrPayStart(){
  if(S.paying)return;const t=me();if(!t)return;if(!isOpen()){closeModal();closedUI();toast('지금은 영업 준비 중입니다','bad');return}
  const calc=S.cart.map(lineCalc);if(!S.cart.length||calc.some(c=>!c.ok))return reviewModal();
@@ -934,15 +953,17 @@ async function qrPayStart(){
  let r;try{r=await window.TOD_API('/api/pay/start',{tabletId:S.dev,items})}catch(e){S.paying=false;reviewModal();toast(e.message||'결제를 시작하지 못했습니다','bad');return}
  S.paying=false;qrPayModal(r)}
 function qrPayModal(r){
- S.mctx={type:'qrpay',id:r.id,lock:true};const test=payCfgC().mode==='test';
+ S.mctx={type:'qrpay',id:r.id,lock:true};S.qrExp=r.expiresAt;const prov=r.provider||payCfgC().mode,test=prov==='test',toss=prov==='toss';
  openModal(`<h2>휴대폰으로 QR을 찍어 결제해 주세요</h2>
  <div class="qrbox"><img src="/pay/${esc(r.id)}/qr.svg" alt="결제 QR 코드"><div class="qrinfo"><div class="bigsum"><span>결제 금액</span><span>${won(r.total)}</span></div>
  <ol class="qrsteps"><li>휴대폰 <b>카메라</b>로 왼쪽 QR을 찍어요</li><li>열린 화면에서 <b>결제</b>를 눌러요</li><li>결제가 끝나면 주문이 <b>자동으로</b> 들어가요</li></ol>
- <div class="qrleft" id="qrleft"></div>${test?'<div class="notice">테스트 결제 중입니다. 실제로 돈이 나가지 않습니다. 휴대폰이 매장 와이파이에 연결돼 있어야 열려요.</div>':''}</div></div>
+ <div class="qrleft" id="qrleft"></div><div class="notice" id="qrstage" hidden></div>${test?'<div class="notice">테스트 결제 중입니다. 실제로 돈이 나가지 않습니다. 휴대폰이 매장 와이파이에 연결돼 있어야 열려요.</div>':''}${toss?'<div class="notice">와이파이가 아니어도(휴대폰 데이터) 열립니다.</div>':''}</div></div>
  <div class="mfoot"><button class="btn ghost" data-act="qrcancel">결제 취소</button>${test?'<button class="btn ghost" data-act="qrtest">이 태블릿에서 테스트 결제</button>':''}</div>`,'big');
- clearInterval(S.qrT);const tick=()=>{const el=$('#qrleft');if(!el){clearInterval(S.qrT);return}const left=Math.max(0,Math.ceil((r.expiresAt-NOW())/1000));el.textContent='남은 시간 '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')};tick();S.qrT=setInterval(tick,1000);
+ clearInterval(S.qrT);const tick=()=>{const el=$('#qrleft');if(!el){clearInterval(S.qrT);return}const left=Math.max(0,Math.ceil((S.qrExp-NOW())/1000));el.textContent='남은 시간 '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')};tick();S.qrT=setInterval(tick,1000);
  if(S.qrSub){try{S.qrSub()}catch(e){}}
  S.qrSub=S.db.doc('payments/'+r.id).onSnapshot(d=>{const x=d&&d.exists?d.data():null;if(!x||!S.mctx||S.mctx.id!==r.id)return;
+  if(x.expiresAt)S.qrExp=x.expiresAt;
+  const sg=$('#qrstage');if(sg){const busy=x.status==='confirming'||x.status==='check';const m=busy?'결제를 확인하는 중입니다… 잠시만 기다려 주세요':x.lastError&&x.lastError.message?'⚠ '+x.lastError.message:x.stage==='paying'?'휴대폰에서 결제하는 중이에요…':x.stage==='opened'?'휴대폰에서 결제 화면이 열렸어요':'';sg.hidden=!m;sg.textContent=m;sg.classList.toggle('bad',!!(x.lastError&&x.lastError.message&&!busy))}
   if(x.status==='paid'){qrStop();S.cart=[];renderCart();S.mctx={type:'done'};openModal(`<h2>결제가 완료됐습니다</h2><div class="notice">주문이 매장으로 들어갔습니다. 확인되면 화면과 소리로 알려 드릴게요.</div><div class="mfoot"><button class="cta" data-act="close">확인</button></div>`,'big');setTimeout(()=>{if(S.mctx&&S.mctx.type==='done')closeModal()},6000)}
   else if(x.status==='expired'){qrStop();S.mctx=null;closeModal();toast('결제 시간이 지났습니다. 다시 결제해 주세요','bad')}
   else if(x.status==='canceled'){qrStop();S.mctx=null;closeModal();toast('결제를 취소했습니다')}},()=>{})}
@@ -1006,7 +1027,7 @@ function ticket(o){const btn=(a,l,c)=>`<button class="btn sm ${c||''}" data-act=
  return `<article class="ticket st-${esc(o.status)}"><header><b>#${orderNo(o)}</b><span>${esc(o.place||o.tabletName||o.tabletId)}</span>${o.test?'<span class="tag test">테스트</span>':''}<time>${o.dateKey!==S.today?'어제 ':''}${hm(o.createdAt)}</time></header>
  <ul>${(o.items||[]).map(i=>`<li><span>${esc(i.name)}${(i.opts||[]).length?` <small>(${esc(i.opts.map(x=>x.n).join(', '))})</small>`:''}</span><b>×${i.qty}</b></li>`).join('')}</ul>
  ${o.memo?`<div class="memo">${esc(o.memo)}</div>`:''}${o.status==='canceled'&&o.cancelReason?`<div class="memo">취소 사유: ${esc(o.cancelReason)}</div>`:''}
- <footer><span class="tag ${o.pay==='paid'?'paid':'unpaid'}">${o.pay==='paid'?'결제 완료'+(o.payMethod?' · '+esc(o.payMethod):''):'미결제'}</span><b>${won(o.total)}</b></footer><div class="acts">${acts}</div></article>`}
+ <footer><span class="tag ${o.pay==='paid'?'paid':'unpaid'}">${o.pay==='paid'?'결제 완료'+(o.payMethod?' · '+esc(o.payMethod):''):o.pay==='refunded'?'결제 취소(환불)'+(o.payMethod?' · '+esc(o.payMethod):''):'미결제'}</span><b>${won(o.total)}</b></footer><div class="acts">${acts}</div></article>`}
 function vOrders(){
  const os=S.orders.filter(o=>S.showTest||!o.test||o.payId);const by=s=>os.filter(o=>o.status===s);
  const done=by('done').filter(o=>o.dateKey===S.today).reverse(),can=by('canceled').filter(o=>o.dateKey===S.today).reverse();
@@ -1030,12 +1051,12 @@ function payModal(){const c=S.mctx;const t=S.tablets.find(x=>x.id===c.tid)||{};c
  <div class="bigsum"><span>선택 ${c.sel.size}건</span><span>${won(sum)}</span></div>
  <div class="mfoot"><button class="btn ghost" data-act="close">닫기</button><button class="btn" data-act="paygo"${!c.sel.size||!c.method?' disabled':''}>결제 완료로 기록</button></div>
  ${paid.length?`<details><summary>결제 완료된 주문 ${paid.length}건</summary><div class="review"><ul>${paid.map(o=>`<li><span>#${orderNo(o)} · ${hm(o.createdAt)}<small>${esc(o.payMethod||'')} · ${hm(o.paidAt)}</small></span><b>${won(o.total)}</b><button class="btn sm ghost" data-act="payundo" data-id="${esc(o.id)}">미결제로 되돌리기</button></li>`).join('')}</ul></div></details>`:''}`)}
-function editModal(){const c=S.mctx;const total=c.items.reduce((s,i)=>s+i.unit*i.qty,0);
- openModal(`<h2>주문 수정</h2><div class="review"><ul>${c.items.map((i,n)=>`<li><span><b>${esc(i.name)}</b>${(i.opts||[]).length?`<small>${esc(i.opts.map(x=>x.n).join(', '))}</small>`:''}</span><div class="qty" style="grid-column:auto"><button data-act="eq" data-i="${n}" data-d="-1">−</button><span>${i.qty}</span><button data-act="eq" data-i="${n}" data-d="1">+</button></div><b>${won(i.unit*i.qty)}</b></li>`).join('')||'<li>항목이 없습니다. 비우려면 주문을 취소하세요.</li>'}</ul></div>
+function editModal(){const c=S.mctx;const total=c.items.reduce((s,i)=>s+i.unit*i.qty,0);const eo=S.orders.find(x=>x.id===c.id)||{};
+ openModal(`<h2>주문 수정</h2>${eo.pay==='paid'&&eo.payId?'<div class="notice">QR로 결제된 주문입니다. 여기서 바꿔도 이미 결제된 금액은 바뀌지 않습니다 (부분 취소는 아직 지원하지 않음).</div>':''}<div class="review"><ul>${c.items.map((i,n)=>`<li><span><b>${esc(i.name)}</b>${(i.opts||[]).length?`<small>${esc(i.opts.map(x=>x.n).join(', '))}</small>`:''}</span><div class="qty" style="grid-column:auto"><button data-act="eq" data-i="${n}" data-d="-1">−</button><span>${i.qty}</span><button data-act="eq" data-i="${n}" data-d="1">+</button></div><b>${won(i.unit*i.qty)}</b></li>`).join('')||'<li>항목이 없습니다. 비우려면 주문을 취소하세요.</li>'}</ul></div>
  <div class="form"><label>메뉴 추가 (기본 가격, 옵션 없음)<select id="eadd"><option value="">선택</option>${S.menu.filter(m=>!m.soldOut).map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${won(m.price)}</option>`).join('')}</select></label><label>&nbsp;<button class="btn ghost" data-act="eadd">추가</button></label><label class="full">메모<input data-f="memo" value="${esc(c.memo)}"></label></div>
  <div class="bigsum"><span>합계</span><span>${won(total)}</span></div><div class="mfoot"><button class="btn ghost" data-act="close">닫기</button><button class="btn" data-act="esave"${c.items.length?'':' disabled'}>저장</button></div>`)}
-function cancelModal(o){S.mctx={type:'cancel',id:o.id,reason:''};
- openModal(`<h2>주문 취소</h2><p>#${orderNo(o)} · ${esc(o.place||o.tabletName)} · ${won(o.total)}</p><div class="form"><label class="full">취소 사유<input data-f="reason" placeholder="예: 고객 요청, 재료 소진"></label></div><div class="mfoot"><button class="btn ghost" data-act="close">닫기</button><button class="btn bad" data-act="ocango">취소하기</button></div>`)}
+function cancelModal(o,err,reason){const qr=o.pay==='paid'&&!!o.payId;S.mctx={type:'cancel',id:o.id,reason:reason||'',qr,refundErr:err||''};
+ openModal(`<h2>주문 취소</h2><p>#${orderNo(o)} · ${esc(o.place||o.tabletName)} · ${won(o.total)}</p>${qr?`<div class="notice">QR로 결제된 주문입니다. 취소하면 <b>${o.payProvider==='toss'?'토스페이먼츠 결제도 함께 취소(환불)':'테스트 결제도 함께 취소'}</b>됩니다.</div>`:''}${err?`<div class="alert">${esc(err)}</div>`:''}<div class="form"><label class="full">취소 사유<input data-f="reason" value="${esc(reason||'')}" placeholder="예: 고객 요청, 재료 소진"></label></div><div class="mfoot"><button class="btn ghost" data-act="close">닫기</button>${err?'<button class="btn ghost" data-act="ocanonly">주문만 취소</button>':''}<button class="btn bad" data-act="ocango">${qr?(err?'다시 시도':'주문·결제 취소'):'취소하기'}</button></div>`)}
 async function updOrder(o,patch,what){const now=NOW();return w('orders/'+o.id,r=>r.update({...patch,updatedAt:now,log:[...(o.log||[]).slice(-30),{at:now,t:what}]}))}
 
 /* 메뉴 관리 */
@@ -1102,10 +1123,10 @@ function vSales(){
  <div>${tbl('<th>메뉴</th><th class="r">수량</th><th class="r">금액</th>',Object.entries(r.byMenu).sort((a,b)=>b[1].amt-a[1].amt).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${v.q}</td><td class="r">${won(v.amt)}</td></tr>`).join('')||'<tr><td colspan="3">없음</td></tr>')}</div>
  <div>${tbl('<th>결제 수단</th><th class="r">금액</th>',Object.entries(r.byMeth).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${won(v)}</td></tr>`).join('')||'<tr><td colspan="2">없음</td></tr>')}</div></div>
  <div class="bar"><h2 style="font-size:18px">주문 목록 ${list.length}건</h2><button class="btn sm ghost" data-act="csvdl">CSV 내려받기 (엑셀)</button></div>
- ${tbl('<th>날짜·시각</th><th>자리</th><th>내용</th><th>상태</th><th>결제</th><th class="r">금액</th>',list.map(o=>`<tr><td>${esc(o.dateKey)} ${hm(o.createdAt)}</td><td>${esc(o.place||o.tabletName)}${o.test?' <span class="tag test">테스트</span>':''}</td><td>${esc((o.items||[]).map(i=>i.name+' ×'+i.qty).join(', '))}${o.memo?`<div class="fine">${esc(o.memo)}</div>`:''}</td><td>${esc(ST[o.status]||o.status)}${o.cancelReason?`<div class="fine">${esc(o.cancelReason)}</div>`:''}</td><td>${o.pay==='paid'?'완료 · '+esc(o.payMethod):'미결제'}</td><td class="r">${won(o.total)}</td></tr>`).join('')||'<tr><td colspan="6">주문 없음</td></tr>')}
+ ${tbl('<th>날짜·시각</th><th>자리</th><th>내용</th><th>상태</th><th>결제</th><th class="r">금액</th>',list.map(o=>`<tr><td>${esc(o.dateKey)} ${hm(o.createdAt)}</td><td>${esc(o.place||o.tabletName)}${o.test?' <span class="tag test">테스트</span>':''}</td><td>${esc((o.items||[]).map(i=>i.name+' ×'+i.qty).join(', '))}${o.memo?`<div class="fine">${esc(o.memo)}</div>`:''}</td><td>${esc(ST[o.status]||o.status)}${o.cancelReason?`<div class="fine">${esc(o.cancelReason)}</div>`:''}</td><td>${o.pay==='paid'?'완료 · '+esc(o.payMethod):o.pay==='refunded'?'환불 · '+esc(o.payMethod||''):'미결제'}</td><td class="r">${won(o.total)}</td></tr>`).join('')||'<tr><td colspan="6">주문 없음</td></tr>')}
  <p class="fine">날짜는 태블릿 시계의 달력 날짜(자정 기준)로 나뉩니다. 새벽 영업분을 전날 매출로 볼지 ${NEED}</p>`}
 function csvText(){const rows=(salesRows()||[]).filter(o=>S.salesTest||!o.test);const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
- return [['날짜','시각','자리','태블릿','내용','상태','결제','결제수단','금액','테스트'].map(q).join(','),...rows.map(o=>[o.dateKey,hm(o.createdAt),o.place,o.tabletName,(o.items||[]).map(i=>i.name+' x'+i.qty).join(' / '),ST[o.status]||o.status,o.pay==='paid'?'완료':'미결제',o.payMethod,o.total,o.test?'Y':''].map(q).join(','))].join('\n')}
+ return [['날짜','시각','자리','태블릿','내용','상태','결제','결제수단','금액','테스트'].map(q).join(','),...rows.map(o=>[o.dateKey,hm(o.createdAt),o.place,o.tabletName,(o.items||[]).map(i=>i.name+' x'+i.qty).join(' / '),ST[o.status]||o.status,o.pay==='paid'?'완료':o.pay==='refunded'?'환불':'미결제',o.payMethod,o.total,o.test?'Y':''].map(q).join(','))].join('\n')}
 
 /* 장애 기록 */
 function vIncidents(){const list=S.incidents.filter(i=>!S.incFilter||i.tabletId===S.incFilter);
@@ -1147,7 +1168,8 @@ function vSettings(){const c=S.config;const t=me()||{};
  ${window.TOD_API?(()=>{const pm=payCfgC(),on=pm.mode!=='off';return `<div class="panel"><h3>QR 결제</h3>
  <button class="opsw paysw ${on?'is-open':'is-closed'}" data-act="paytoggle"><span class="seg so">${on?'● ':''}QR 결제 가능</span><span class="seg sc">${on?'':'● '}불가능</span></button>
  <span class="fine">${on?'주문할 때 손님 화면에 <b>QR 결제</b> 버튼이 보입니다.':'손님 화면에 QR 결제가 <b>보이지 않고</b>, 지금처럼 카운터에서 후불로 결제합니다.'}</span>
- <label class="form"><span>결제 연결</span><select id="payProv"><option value="test" selected>테스트 · 실제로 돈이 나가지 않음</option><option value="pos" disabled>포스 연동 (퍼스트포스) · 연동 자료를 받으면 열림</option></select></label>
+ <label class="form"><span>결제 연결</span><select id="payProv"><option value="test"${payProvC()==='test'?' selected':''}>가짜 결제 · 매장 와이파이에서만, 돈이 나가지 않음</option><option value="toss"${payProvC()==='toss'?' selected':''}>토스페이먼츠 · 테스트 키 (돈이 나가지 않음)</option></select></label>
+ ${payProvC()==='toss'?`<div class="fine" id="payStat">${payStatText()}</div><button class="btn ghost" data-act="tossset">토스 설정 (키 · 외부 연결)</button>`:''}
  <label class="vchk"><input type="checkbox" id="payCounter"${pm.counter!==false?' checked':''}> 손님이 '카운터에서 결제 (후불)'도 고를 수 있게</label></div>`})():''}
  ${window.TOD_API?(()=>{const pc=pcfg();return `<div class="panel"><h3>주문서 프린터 <span class="fine">매장 서버 컴퓨터의 COM 포트</span></h3>
  <label class="vchk"><input type="checkbox" id="pOn"${pc.on?' checked':''}> 주문서 출력하기</label>
@@ -1227,7 +1249,10 @@ async function act(a,d,b){const c=S.mctx;
  case 'odone':{const o=S.orders.find(x=>x.id===d.id);if(o)await updOrder(o,{status:'done'},'전달 완료');break}
  case 'oback':{const o=S.orders.find(x=>x.id===d.id);if(o)await updOrder(o,{status:'accepted'},'접수로 되돌림');break}
  case 'ocan':{const o=S.orders.find(x=>x.id===d.id);if(o)cancelModal(o);break}
- case 'ocango':{const o=S.orders.find(x=>x.id===c.id);if(o&&await updOrder(o,{status:'canceled',cancelReason:c.reason||''},'취소: '+(c.reason||'사유 없음')))closeModal();break}
+ case 'ocango':{const o=S.orders.find(x=>x.id===c.id);if(!o)break;
+  if(c.qr&&!c.force){b.disabled=true;try{await window.TOD_API('/api/pay/refund',{id:o.id,reason:c.reason||''});closeModal();toast('주문과 결제를 취소했습니다','ok')}catch(e){cancelModal(o,(e.message||'결제 취소에 실패했습니다')+' — 결제는 그대로 두고 주문만 취소하려면 "주문만 취소"를 누르세요 (환불은 토스페이먼츠 상점관리자에서 직접).',c.reason)}finally{b.disabled=false}break}
+  if(await updOrder(o,{status:'canceled',cancelReason:c.reason||''},'취소: '+(c.reason||'사유 없음')+(c.force?' (결제 취소 없이 주문만)':'')))closeModal();break}
+ case 'ocanonly':{c.force=true;await act('ocango',d,b);break}
  case 'oedit':{const o=S.orders.find(x=>x.id===d.id);if(!o)return;S.mctx={type:'edit',id:o.id,items:JSON.parse(JSON.stringify(o.items||[])),memo:o.memo||''};editModal();break}
  case 'eq':{const i=c.items[+d.i];i.qty+=+d.d;if(i.qty<=0)c.items.splice(+d.i,1);editModal();break}
  case 'eadd':{const m=menuById($('#eadd').value);if(!m)return;const ex=c.items.find(i=>i.mid===m.id&&!(i.opts||[]).length);if(ex)ex.qty++;else c.items.push({mid:m.id,name:m.name,opts:[],unit:Number(m.price)||0,qty:1});editModal();break}
@@ -1255,9 +1280,14 @@ async function act(a,d,b){const c=S.mctx;
  case 'ptest':{const pc=readPrinterForm();if(!pc.port){toast('COM 포트를 넣어 주세요','bad');return}b.disabled=true;toast('테스트 출력 중…');try{await window.TOD_API('/api/print/test',{printer:pc});toast('테스트 출력을 보냈습니다. 종이가 나왔는지 확인하세요','ok')}catch(e){toast(e.message||'출력하지 못했습니다','bad')}finally{b.disabled=false}break}
  case 'oprint':{b.disabled=true;try{await window.TOD_API('/api/print/order',{id:d.id});toast('주문서를 출력했습니다','ok')}catch(e){toast(e.message||'출력하지 못했습니다','bad')}finally{b.disabled=false}break}
  case 'qrpay':await qrPayStart();break;
- case 'qrcancel':{const id=S.mctx&&S.mctx.id;qrStop();S.mctx=null;closeModal();if(id){try{await window.TOD_API('/api/pay/cancel',{id})}catch(e){}}reviewModal();break}
+ case 'qrcancel':{const id=S.mctx&&S.mctx.id;if(id){let r=null;try{r=await window.TOD_API('/api/pay/cancel',{id})}catch(e){}if(r&&r.busy){toast(r.message||'휴대폰에서 결제를 확인하는 중입니다','bad');break}if(r&&r.status==='paid')break}qrStop();S.mctx=null;closeModal();reviewModal();break}
  case 'qrtest':{const id=S.mctx&&S.mctx.id;if(!id)break;b.disabled=true;try{await fetch('/pay/'+id+'/test',{method:'POST'})}catch(e){toast('테스트 결제를 보내지 못했습니다','bad')}b.disabled=false;break}
- case 'paytoggle':{const pm=payCfgC(),on=pm.mode!=='off';if(await saveConfig({payment:{...pm,mode:on?'off':'test'}}))toast(on?'QR 결제를 껐습니다. 손님 화면에서 보이지 않습니다':'QR 결제를 켰습니다. 손님 화면에 보입니다','ok');counterTab();break}
+ case 'tossset':{S.tossVerify='';await loadPaySetup();tossSetModal();break}
+ case 'tosssave':{b.disabled=true;try{const q={clientKey:String(c.ck||'').trim(),tunnel:c.tunnel,publicUrl:c.tunnel==='manual'?String(c.url||'').trim():''};if(String(c.sk||'').trim())q.secretKey=String(c.sk).trim();
+  S.paySetup=await window.TOD_API('/api/pay/setup',q);S.paySetupAt=Date.now();c.sk='';const i=modal.querySelector('[data-f="sk"]');if(i){i.value='';i.placeholder='저장됨 '+S.paySetup.secretHint+' · 바꿀 때만 입력'}toast('토스 설정을 저장했습니다','ok');tossStatus()}
+  catch(e){toast(e.message||'저장하지 못했습니다','bad')}finally{b.disabled=false}break}
+ case 'tossverify':{b.disabled=true;S.tossVerify='확인 중…';tossStatus();try{const r=await window.TOD_API('/api/pay/verify',{});S.tossVerify=[r.key,r.pub].filter(Boolean).map(v=>(v.ok?'✓ ':'✗ ')+esc(v.msg)).join('<br>')}catch(e){S.tossVerify='✗ '+esc(e.message||'확인하지 못했습니다')}finally{b.disabled=false}tossStatus();break}
+ case 'paytoggle':{const pm=payCfgC(),on=pm.mode!=='off';if(await saveConfig({payment:{...pm,mode:on?'off':(pm.prov||'test')}}))toast(on?'QR 결제를 껐습니다. 손님 화면에서 보이지 않습니다':'QR 결제를 켰습니다. 손님 화면에 보입니다','ok');counterTab();break}
  case 'morder':S.mOrder=!S.mOrder;counterTab();break;
  case 'mup':case 'mdn':{const m=menuById(d.id);if(!m)return;const g=catOrder(m.cat).filter(x=>gk(x)===gk(m));moveTo(m.id,g.findIndex(x=>x.id===m.id)+1+(a==='mup'?-1:1));break}
  case 'msold':{const m=menuById(d.id);if(m)await w('menu/'+m.id,r=>r.update({soldOut:!m.soldOut}));break}
@@ -1354,6 +1384,7 @@ async function slChange(e){const el=e.target;
   if(el.id==='thName'&&nt.name!=='none'&&!nt.from&&!nt.to){let y=new Date(NOW()).getFullYear();if(dkey()>y+'-12-26')y++;nt.from=dkey();nt.to=y+'-12-26'}
   if(nt.from&&nt.to&&nt.from>nt.to){toast('끝나는 날이 시작일보다 빠릅니다','bad');counterTab();return}
   if(await saveConfig({theme:nt}))toast(nt.name==='none'?'기본 화면으로 돌아갑니다':'모든 화면에 테마를 적용합니다','ok');counterTab();return}
+if(el&&el.id==='payProv'){const pm=payCfgC(),on=pm.mode!=='off',v=el.value==='toss'?'toss':'test';if(await saveConfig({payment:{...pm,prov:v,mode:on?v:'off'}}))toast(v==='toss'?'토스페이먼츠(테스트)로 바꿨습니다'+(on?'':' · QR 결제를 켜면 손님 화면에 보입니다'):'가짜 결제로 바꿨습니다','ok');counterTab();return}
 if(el&&el.id==='payCounter'){if(await saveConfig({payment:{...payCfgC(),counter:el.checked}}))toast(el.checked?'카운터 결제도 고를 수 있습니다':'QR 결제만 보입니다','ok');return}if(!el||!el.id&&!(el.dataset&&el.dataset.sl))return;
  if(el.id==='slInt'){if(await saveConfig({closedInterval:Math.max(1,Math.min(10,+el.value||1))}))toast(el.value+'분마다 바뀝니다','ok');counterTab();return}
  if(el.id==='vOrd'){if(await saveConfig({videoOrder:el.value==='random'?'random':'seq'}))toast(el.value==='random'?'무작위로 재생합니다 (지금 보던 영상은 그대로 이어집니다)':'목록 순서대로 재생합니다','ok');counterTab();return}
