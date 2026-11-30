@@ -16,7 +16,7 @@ const VERS = path.join(DATA, 'versions');
 for (const d of [DATA, UP, BK, VERS]) fs.mkdirSync(d, { recursive: true });
 const UPDATE_SRC = (process.env.TOD_UPDATE_URL || 'https://raw.githubusercontent.com/minamdale-wq/table-order-server/main/').replace(/\/?$/, '/');
 const SUPERVISED = process.env.TOD_SUPERVISED === '1';
-const UPDATABLE = ['server.js', 'public/index.html', 'version.json', 'README.md', 'start-windows.bat', 'start-mac.command', 'table-order.service', 'public/closed.jpg'];
+const UPDATABLE = ['server.js', 'public/index.html', 'version.json', 'README.md', 'start-windows.bat', 'start-mac.command', 'table-order.service', 'public/closed.jpg', 'public/xmas.css', 'public/xmas/bow.webp', 'public/xmas/branch.webp', 'public/xmas/cardsnow.webp', 'public/xmas/corner.webp', 'public/xmas/cornersm.webp', 'public/xmas/gifts.webp', 'public/xmas/gifts2.webp', 'public/xmas/hills.webp', 'public/xmas/holly.webp', 'public/xmas/hollysm.webp', 'public/xmas/ribbon.webp', 'public/xmas/scene.webp', 'public/xmas/sleigh.webp'];
 const SNAP = path.join(DATA, 'snapshot.json'), JOUR = path.join(DATA, 'journal.jsonl');
 const CONF = path.join(DATA, 'server.json'), ALIVE = path.join(DATA, 'alive.txt');
 const VERSION = '1.1.1', MAX_UPLOAD = 2 * 1024 ** 3, MAX_DOC = 256 * 1024, KEEP_BACKUPS = 60;
@@ -3239,6 +3239,11 @@ async function handle(req, res) {
     return json(res, 200, { ok: true });
   }
   if ((m === 'GET' || m === 'HEAD') && (p === '/app' || p === '/app.apk')) { res.writeHead(302, { Location: 'https://github.com/minamdale-wq/table-order-server/releases/latest/download/table-order-app.apk', 'Cache-Control': 'no-store' }); return res.end(); }
+  if ((m === 'GET' || m === 'HEAD') && (p === '/xmas.css' || /^\/xmas\/[a-z0-9]+\.webp$/.test(p))) { // 크리스마스 테마 파일 (테마를 켠 기기만 받음)
+    const f = path.join(PUB, p.slice(1)); if (!fs.existsSync(f)) return json(res, 404, { error: { code: 'not_found' } });
+    const buf = fs.readFileSync(f); res.writeHead(200, { 'Content-Type': p.endsWith('.css') ? 'text/css; charset=utf-8' : 'image/webp', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' });
+    return m === 'HEAD' ? res.end() : res.end(buf);
+  }
   if ((m === 'GET' || m === 'HEAD') && p === '/closed.jpg') { if (!fs.existsSync(path.join(PUB, 'closed.jpg'))) return json(res, 404, { error: { code: 'not_found' } }); return sendMem(req, res, path.join(PUB, 'closed.jpg'), 'image/jpeg'); }
   if (m === 'GET' && p === '/api/probe') return json(res, 200, { probe: String(u.searchParams.get('t') || '').slice(0, 40) });
   if (m === 'GET' && p === '/api/events') return sse(req, res, u);
@@ -3563,6 +3568,21 @@ const CLOSED_SHA1 = '6db00d0272d9006aec90c855e628f7e491c88de1';
   for (let i = 0; i < 3; i++) { try { const b = await fetchBuf(UPDATE_SRC + 'public/closed.jpg?t=' + Date.now());
     if (b && b.length > 1000 && b[0] === 0xFF && b[1] === 0xD8 && crypto.createHash('sha1').update(b).digest('hex') === CLOSED_SHA1) { replaceFile(f, b); log('준비 중 화면 그림을 새 그림으로 바꿨습니다.'); return; }
   } catch (e) { log('준비 중 그림 받기 실패:', e.code || e.message); } await new Promise(r => setTimeout(r, 20000)); }
+})();
+// 크리스마스 테마 파일(public/xmas.css, public/xmas/*.webp)이 없으면 GitHub에서 받아 둠 (이전 버전에서 올라온 경우 대비)
+(async () => {
+  const want = UPDATABLE.filter(f => f === 'public/xmas.css' || f.startsWith('public/xmas/'));
+  for (const rel of want) {
+    const f = path.join(ROOT, rel); if (fs.existsSync(f)) continue;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const b = await fetchBuf(UPDATE_SRC + rel + '?t=' + Date.now());
+        const okType = rel.endsWith('.css') ? b.length > 500 && b.toString('utf8', 0, 400).includes('html.xm') : b.length > 200 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
+        if (okType) { replaceFile(f, b); break; }
+      } catch (e) { log('테마 파일 받기 실패:', rel, e.code || e.message); }
+      await new Promise(r => setTimeout(r, 20000));
+    }
+  }
 })();
 function shutdown() { log('서버를 끕니다…'); try { compact(); } catch (e) { } process.exit(0); }
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

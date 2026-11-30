@@ -1,0 +1,53 @@
+
+/*XM-START 크리스마스 테마 (html.xm 일 때만 적용 · 기본 화면은 그대로) */
+html.xm{--x-corner:url(/xmas/corner.webp?v=x1);--x-cornersm:url(/xmas/cornersm.webp?v=x1);--x-gifts2:url(/xmas/gifts2.webp?v=x1);--x-branch:url(/xmas/branch.webp?v=x1);--x-holly:url(/xmas/holly.webp?v=x1);--x-hollysm:url(/xmas/hollysm.webp?v=x1);--x-sleigh:url(/xmas/sleigh.webp?v=x1);--x-hdsnow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 44' preserveAspectRatio='none'%3E%3Cpath d='M0 44V30C60 20 110 26 170 22C260 16 330 28 420 24C520 18 600 28 700 22C800 16 880 26 1000 18V44Z' fill='%23fbf6ec'/%3E%3Cpath d='M0 44V36C80 30 150 36 250 32C380 27 470 36 600 32C740 28 860 36 1000 30V44Z' fill='%23fff'/%3E%3C/svg%3E");--x-tabbow:url(/xmas/bow.webp?v=x1);--x-cardsnow:url(/xmas/cardsnow.webp?v=x1);--x-gift:url(/xmas/gifts.webp?v=x1);--x-flakeg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cg stroke='%23d4b06a' stroke-width='2.4' stroke-linecap='round' fill='none'%3E%3Cpath d='M4.0 30.0L56.0 30.0' /%3E%3Cpath d='M15.7 30.0L11.1 36.6'/%3E%3Cpath d='M15.7 30.0L11.1 23.4'/%3E%3Cpath d='M44.3 30.0L48.9 23.4'/%3E%3Cpath d='M44.3 30.0L48.9 36.6'/%3E%3Cpath d='M17.0 7.5L43.0 52.5' /%3E%3Cpath d='M22.8 17.6L14.9 16.9'/%3E%3Cpath d='M22.8 17.6L26.2 10.4'/%3E%3Cpath d='M37.2 42.4L45.1 43.1'/%3E%3Cpath d='M37.2 42.4L33.8 49.6'/%3E%3Cpath d='M43.0 7.5L17.0 52.5' /%3E%3Cpath d='M37.1 17.6L33.8 10.4'/%3E%3Cpath d='M37.1 17.6L45.1 16.9'/%3E%3Cpath d='M22.9 42.4L26.2 49.6'/%3E%3Cpath d='M22.9 42.4L14.9 43.1'/%3E%3C/g%3E%3C/svg%3E");--x-sparkle:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 120'%3E%3Ccircle cx='135.9' cy='66.9' r='1.8' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='152.3' cy='70.1' r='1.0' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='188.4' cy='94.0' r='0.9' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='28.8' cy='95.9' r='1.6' fill='%23fff' opacity='0.4'/%3E%3Ccircle cx='292.7' cy='113.9' r='1.5' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='48.6' cy='3.7' r='1.4' fill='%23fff' opacity='0.4'/%3E%3Ccircle cx='58.3' cy='30.1' r='0.8' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='132.4' cy='99.7' r='1.4' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='149.9' cy='78.8' r='1.3' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='297.3' cy='117.5' r='1.7' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='95.3' cy='28.6' r='1.1' fill='%23fff' opacity='0.4'/%3E%3Ccircle cx='228.8' cy='48.4' r='1.7' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='285.6' cy='100.3' r='0.8' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='271.4' cy='56.5' r='1.9' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='23.6' cy='75.0' r='1.7' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='27.8' cy='40.6' r='1.9' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='36.9' cy='30.6' r='0.9' fill='%23fff' opacity='0.4'/%3E%3Ccircle cx='237.9' cy='22.6' r='1.4' fill='%23fff' opacity='0.6'/%3E%3Ccircle cx='58.4' cy='86.9' r='0.9' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='36.5' cy='50.8' r='1.0' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='289.4' cy='95.2' r='1.1' fill='%23fff' opacity='0.8'/%3E%3Ccircle cx='64.4' cy='47.7' r='1.7' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='31.7' cy='116.8' r='1.0' fill='%23fff' opacity='0.5'/%3E%3Ccircle cx='230.7' cy='40.2' r='1.1' fill='%23fff' opacity='0.4'/%3E%3Ccircle cx='28.7' cy='69.6' r='1.1' fill='%23fff' opacity='0.7'/%3E%3Ccircle cx='112.0' cy='54.6' r='1.9' fill='%23fff' opacity='0.6'/%3E%3C/svg%3E");--x-topband:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 22'%3E%3Crect width='120' height='9' fill='%231f5a3a'/%3E%3Cpath d='M0 9h120v2C112 18 104 18 96 11C88 18 80 18 72 11C64 18 56 18 48 11C40 18 32 18 24 11C16 18 8 18 0 11Z' fill='%23fff'/%3E%3Cg fill='%23fff' opacity='.8'%3E%3Ccircle cx='14' cy='4' r='1.2'/%3E%3Ccircle cx='52' cy='3' r='1'/%3E%3Ccircle cx='90' cy='5' r='1.2'/%3E%3C/g%3E%3C/svg%3E");--x-hills:url(/xmas/hills.webp?v=x1);--x-scene:url(/xmas/scene.webp?v=x1);--x-ribbon:url(/xmas/ribbon.webp?v=x1);--x-snowcap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 12'%3E%3Cpath d='M0 0H54V3C49 11 42 11 36 3C30 11 22 11 18 3C12 11 5 11 0 3Z' fill='%23fff' stroke='%23d4e3ea' stroke-width='1'/%3E%3C/svg%3E")}
+/* --- 카운터 --- */
+html.xm.kx{--hot:#b3262b;--turf:#1f5a3a}
+html.xm.kx::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+ background:var(--x-ribbon) no-repeat right bottom/clamp(140px,15vw,250px) auto,var(--x-branch) no-repeat left bottom/clamp(120px,14vw,210px) auto,
+  var(--x-flakeg) no-repeat 7% 70%/64px,var(--x-flakeg) no-repeat 71% 74%/46px,var(--x-flakeg) no-repeat 90% 50%/84px,
+  var(--x-scene) no-repeat right 3% bottom 1%/min(34vw,500px,50vh) auto,var(--x-hills) no-repeat center bottom/100% min(22vh,200px)}
+html.xm.kx .ctr{position:relative;z-index:1}
+html.xm.kx .khead{min-height:172px;align-content:flex-start;padding:16px max(3vw,18px) 62px clamp(150px,12vw,210px);border-bottom:0;box-shadow:none;color:#fff;
+ background:var(--x-hdsnow) no-repeat left bottom/100% 38px,var(--x-sleigh) no-repeat right 12% bottom 34px/300px auto,var(--x-sparkle) 0 0/300px 120px,linear-gradient(180deg,#0d3a25,#1c5a39)}
+html.xm.kx .khead::before{content:'';position:absolute;left:0;top:0;width:clamp(150px,12vw,210px);aspect-ratio:440/474;background:var(--x-corner) no-repeat 0 0/100% 100%;pointer-events:none}
+html.xm.kx .khead .leafdeco{display:none}
+html.xm.kx .khead h1 .kname{color:#fff;text-shadow:0 1px 3px #0007}
+html.xm.kx .khead h1 small{color:#d3e6d9;border-left-color:#ffffff59}
+html.xm.kx .khead h1 .emb{color:#e8c46a}
+html.xm.kx .khead .pill{border-color:#e2c27a}
+html.xm.kx .calls{background:linear-gradient(90deg,#a3242a,#c4383d)}
+html.xm.kx .ktabs{position:sticky;top:6px;margin:-22px max(2.2vw,14px) 0;padding:10px 18px 28px;border:1px solid var(--gold2);border-radius:28px;background:#fbf6ee;box-shadow:0 12px 24px -14px #3a2a1480}
+html.xm.kx .calls:not([hidden])+.ktabs{margin-top:10px}
+html.xm.kx .ktabs button{position:relative}
+html.xm.kx .ktabs button.on{background:linear-gradient(180deg,#2f7a4d,#1d5236)}
+html.xm.kx .ktabs button.on::after{content:'';position:absolute;left:50%;bottom:-27px;width:64px;height:41px;transform:translateX(-50%);background:var(--x-tabbow) center/contain no-repeat;pointer-events:none}
+html.xm.kx .bar h2{color:#1f4632}
+html.xm.kx .bar h2::after{content:'';display:inline-block;width:54px;height:38px;margin-left:10px;vertical-align:-12px;background:var(--x-holly) center/contain no-repeat}
+html.xm.kx .col{overflow:hidden}
+html.xm.kx .col::after{content:'';display:block;height:52px;margin:2px -12px -12px;background:var(--x-cardsnow) no-repeat center bottom/100% 100%}
+html.xm.kx .col.col-done::after{background:var(--x-gift) no-repeat right 14px bottom 6px/72px auto,var(--x-cardsnow) no-repeat center bottom/100% 100%}
+html.xm.kx .ticket.st-new{border-top-color:#b3262b}
+/* --- 주문용 태블릿(손님 화면) : 사진·글자 위에는 장식을 얹지 않고 가장자리에만 --- */
+html.xm.cx .leafdeco{display:none}
+html.xm.cx .cpanel{background:var(--x-gifts2) no-repeat left 12px bottom 6px/auto 74px,var(--x-scene) no-repeat right 8px bottom 4px/auto 86px,var(--x-cardsnow) no-repeat left bottom/100% 60px,radial-gradient(120% 80% at 50% 0%,#fbf6ee 0%,#f5ecdf 60%,#efe3d1 100%)}
+html.xm.cx .cx .cbody,html.xm.cx .cbody{padding-bottom:calc(1.1em + 56px)}
+html.xm.cx .cpanel::before{content:'';position:absolute;left:0;right:0;top:0;height:30px;z-index:3;pointer-events:none;background:var(--x-topband) repeat-x left top/110px 30px}
+html.xm.cx .cpanel::after{content:'';position:absolute;left:0;top:6px;width:clamp(84px,6vw,104px);aspect-ratio:230/248;z-index:3;pointer-events:none;background:var(--x-cornersm) no-repeat 0 0/100% 100%}
+html.xm.cx .lname::after{content:'';display:inline-block;width:1.1em;height:1.1em;margin-left:.25em;vertical-align:-.15em;background:var(--x-hollysm) center/contain no-repeat}
+html.xm.cx .lname::before{content:'';display:inline-block;width:1.1em;height:1.1em;margin-right:.25em;vertical-align:-.15em;background:var(--x-hollysm) center/contain no-repeat;transform:scaleX(-1)}
+html.xm.cx .cart::after{content:'';position:absolute;left:50%;margin-left:-27px;top:-5px;width:54px;height:35px;z-index:4;pointer-events:none;background:var(--x-tabbow) center/contain no-repeat}
+html.xm.cx .chead::before,html.xm.cx .chead::after{content:'';position:absolute;top:.5em;width:1.5em;height:1.5em;background:var(--x-flakeg) center/contain no-repeat;opacity:.85;pointer-events:none}
+html.xm.cx .chead::before{left:calc(50% - 15em)}html.xm.cx .chead::after{right:calc(50% - 15.5em);width:1.1em;height:1.1em;top:1.1em}
+html.xm.cx .cats button.on{background:linear-gradient(180deg,#2f7a4d,#1d5236)}
+html.xm.cx .hbtn.call{background:#b3262b;border-color:#b3262b;box-shadow:0 4px 10px #b3262b55}html.xm.cx .hbtn.call.on{background:#e9b949;border-color:#e9b949;color:#3a2a00}
+html.xm.cx .cta{background:linear-gradient(180deg,#c9393f,#a4232a);box-shadow:0 8px 18px -8px #a4232a99}
+html.xm.cx .cart{position:relative}
+html.xm.cx .cart::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;z-index:2;pointer-events:none;background:var(--x-snowcap) repeat-x left top/54px 12px}
+/* --- 눈 내리는 효과(선택) --- */
+#xsnow{position:fixed;left:0;right:0;top:0;bottom:0;z-index:6;pointer-events:none;overflow:hidden}
+html.cx #xsnow{bottom:var(--vidh,40vh)}
+#xsnow i{position:absolute;top:-14px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #b9cfdb99,0 0 4px #fff;opacity:.92;will-change:transform;animation:xfall linear infinite}
+@keyframes xfall{to{transform:translate3d(var(--dx,20px),112vh,0)}}
+@media (prefers-reduced-motion:reduce){#xsnow{display:none}}
+/*XM-END*/
