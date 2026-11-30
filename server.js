@@ -134,6 +134,12 @@ function allowed(o, cur) {
   if (o.op === 'update' && cur && col === 'tablets') return Object.keys(d).every(k => k === 'lastBoot');
   return false;
 }
+/* 후불(카운터 결제) 허용 여부 — 설정 payment.later (없으면 예전 payment.counter). QR 결제가 꺼져 있으면 항상 허용(주문 수단이 없어지지 않게) */
+function laterAllowed() {
+  const c = store.get('config/main'), pm = (c && c.data && c.data.payment) || {};
+  if (!pm.mode || pm.mode === 'off') return true;
+  return pm.later !== undefined ? pm.later !== false : pm.counter !== false;
+}
 function applyOps(ops, admin) {
   if (!Array.isArray(ops) || !ops.length || ops.length > 50) throw new E(400, 'invalid_argument', '쓰기 요청 오류');
   for (const o of ops) {
@@ -143,6 +149,7 @@ function applyOps(ops, admin) {
     const cur = store.get(o.path);
     if (o.op === 'update' && !cur) throw new E(400, 'invalid_argument', '없는 문서입니다');
     if (!admin && o.path.startsWith('orders/') && o.op === 'set' && !cur) { const cfg = store.get('config/main'); if (cfg && cfg.data && cfg.data.open === false) throw new E(403, 'store_closed', '지금은 영업 준비 중이라 주문을 받지 않습니다'); }
+    if (!admin && o.path.startsWith('orders/') && o.op === 'set' && !cur && !laterAllowed()) throw new E(403, 'later_off', '이 매장은 후불 주문을 받지 않습니다. QR 결제로 주문해 주세요');
     if (!admin && !allowed(o, cur)) throw new E(403, 'not_permitted', '관리 PIN이 필요합니다');
   }
   const now = Date.now(), ch = [], printQ = [];
