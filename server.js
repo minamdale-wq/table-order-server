@@ -190,6 +190,9 @@ function receipt(o, pc, opts) {
   raw(ESC, 0x61, 1); raw(GS, 0x21, 0x11); txt((opts && opts.title) || '주 문 서'); txt('\n'); raw(GS, 0x21, 0);
   if (cfg.storeName) txt(cfg.storeName + '\n');
   txt('\n'); raw(GS, 0x21, 0x11); txt(cutW(roomName(o), Math.floor(W / 2)) + '\n'); raw(GS, 0x21, 0);
+  const paid = o.pay === 'paid';   // 결제완료(QR) / 후불(카운터) 를 큰 글씨로 — 주방에서 한눈에 구분
+  txt('\n'); raw(GS, 0x21, 0x22); txt((paid ? '결제완료' : '후 불') + '\n'); raw(GS, 0x21, 0);
+  txt(paid ? ('(' + (o.payMethod || 'QR 결제') + ')\n') : '(카운터에서 결제)\n');
   raw(ESC, 0x61, 0);
   const d = new Date(o.createdAt || Date.now()), hm = d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   txt('-'.repeat(W) + '\n'); txt(lr('주문 ' + hm, o.test ? '[테스트]' : ('#' + String(o.id || '').slice(-4)), W) + '\n'); txt('-'.repeat(W) + '\n');
@@ -199,7 +202,7 @@ function receipt(o, pc, opts) {
   }
   txt('-'.repeat(W) + '\n'); raw(GS, 0x21, 0x01); txt(lr('합계', wonS(o.total), W) + '\n'); raw(GS, 0x21, 0);
   if (o.memo) for (const l of wrapW('요청: ' + o.memo, W)) txt(l + '\n');
-  txt('결제: 후불 (카운터)\n');
+  raw(ESC, 0x61, 1); txt('\n'); raw(GS, 0x21, 0x11); txt(paid ? '** 결제완료 **' : '** 후불 **'); txt('\n'); raw(GS, 0x21, 0); txt(paid ? '카운터에서 받을 돈 없음\n' : '카운터에서 결제받기\n'); raw(ESC, 0x61, 0);
   raw(ESC, 0x64, 4); if (pc.cut !== false) raw(GS, 0x56, 0x42, 0x00);
   return Buffer.concat(parts);
 }
