@@ -666,8 +666,8 @@ async function menuExport(){if(!S.menu.length)return toast('내보낼 메뉴가 
  catch(x){S.mctx=null;closeModal();toast('파일을 내려받지 못했습니다','bad')}}
 
 /* ---- 손님 화면 진행 안내: 수락 대기 → 수락됨(문구+음성) ---- */
-function custOrders(first){S.ordSeen=S.ordSeen||new Map();for(const o of S.orders){const pv=S.ordSeen.get(o.id);if(!first&&pv==='new'&&o.status==='accepted')custFlash('order');S.ordSeen.set(o.id,o.status)}custNoteUI()}
-function custFlash(k){const v=vcfg();const txt=k==='order'?v.custOrder:v.custCall;S.cflash={k,txt,until:Date.now()+9000};custNoteUI();clearTimeout(S.cflashT);S.cflashT=setTimeout(custNoteUI,9100);if(v.custOn)custSay(txt)}
+function custOrders(first){S.ordSeen=S.ordSeen||new Map();for(const o of S.orders){const pv=S.ordSeen.get(o.id);if(!first&&pv==='new'&&o.status==='accepted')custFlash('order');if(!first&&pv&&pv!=='canceled'&&o.status==='canceled')custFlash('cancel','주문이 취소됐습니다.'+(o.pay==='refunded'?' 결제도 함께 취소(환불)됐어요.':' 궁금한 점은 직원을 불러 주세요.'));S.ordSeen.set(o.id,o.status)}custNoteUI()}
+function custFlash(k,msg){const v=vcfg();const txt=msg||(k==='order'?v.custOrder:v.custCall);const ms=k==='cancel'?15000:9000;S.cflash={k,txt,until:Date.now()+ms};custNoteUI();clearTimeout(S.cflashT);S.cflashT=setTimeout(custNoteUI,ms+100);if(v.custOn)custSay(txt)}
 function custSay(txt){try{
  if(window.TODApp&&window.TODApp.speak){window.TODApp.speak(txt);return}
  const ko=koVoice();if(window.speechSynthesis&&ko){const u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.voice=ko;speechSynthesis.speak(u);return}

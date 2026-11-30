@@ -2790,7 +2790,7 @@ function payPage(pid) {
   let h = head + '<div class="room">' + payEsc(d.tabletName || d.place || '') + ' 주문</div>';
   h += '<div class="card">' + d.items.map(it => '<div class="row"><span>' + payEsc(it.name) + ' × ' + it.qty + (it.opts && it.opts.length ? '<small>' + payEsc(it.opts.map(o => o.n).join(', ')) + '</small>' : '') + '</span><b>' + won(it.unit * it.qty) + '</b></div>').join('') + '</div><div class="card tot"><span>결제 금액</span><span>' + won(d.total) + '</span></div>';
   const errBox = d.lastError && d.lastError.message ? '<div class="err">' + payEsc(d.lastError.message) + '</div>' : '';
-  if (st === 'paid') return h + '<div class="msg">✓ 결제가 완료됐습니다.<br>주문이 매장으로 들어갔어요.</div>' + (d.receiptUrl && /^https:\/\//.test(d.receiptUrl) ? '<a class="btn ghost" style="text-align:center;text-decoration:none" href="' + payEsc(d.receiptUrl) + '" target="_blank" rel="noopener">카드 영수증 보기</a>' : '') + '</main></body></html>';
+  if (st === 'paid') return h + '<div class="msg">✓ 결제가 완료됐습니다.<br>주문이 매장으로 들어갔어요.</div>' + (d.receiptUrl && /^https:\/\//.test(d.receiptUrl) ? '<a class="btn ghost" style="text-align:center;text-decoration:none" href="' + payEsc(d.receiptUrl) + '" target="_blank" rel="noopener">카드 영수증 보기</a>' : '') + '<script>(function(){var n=0,t=setInterval(function(){if(++n>450)return clearInterval(t);fetch("/pay/' + pid + '/state",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j.status&&j.status!=="paid"){clearInterval(t);location.reload()}}).catch(function(){})},4000)})()</script></main></body></html>';
   if (st === 'refunded') return h + '<div class="msg">결제가 취소(환불)됐습니다.</div></main></body></html>';
   if (st === 'confirming' || st === 'check') return h + errBox + '<div class="msg">결제를 확인하는 중입니다…<br><small style="font-weight:400">이 화면을 닫지 말고 잠시만 기다려 주세요</small></div></main></body></html>';
   if (st !== 'pending') return h + errBox + '<div class="msg">' + (st === 'expired' ? '결제 시간이 지났습니다.<br>태블릿에서 다시 결제해 주세요.' : '취소된 결제입니다.') + '</div>' + (d.provider === 'toss' ? '<div class="fine">결제가 끝나지 않았으므로 돈은 나가지 않았습니다.</div>' : '') + '</main></body></html>';
@@ -2818,13 +2818,14 @@ function payQrSvg(pid, host) {
 /* 결제 화면 주소들. pub=true 는 바깥(터널)에서 들어온 요청: 결제 화면과 결과 주소만 허용 */
 async function payRoute(req, res, u, pub) {
   const p = u.pathname, m = req.method;
-  const mm = /^\/pay\/(p[a-z0-9]{6,40})(\/(test|cancel|qr\.svg|begin|ok|fail))?$/.exec(p);
+  const mm = /^\/pay\/(p[a-z0-9]{6,40})(\/(test|cancel|qr\.svg|begin|ok|fail|state))?$/.exec(p);
   if (!mm) return false;
   const pid = mm[1], act = mm[3];
   const back = () => { res.writeHead(303, { Location: '/pay/' + pid, 'Cache-Control': 'no-store' }); res.end(); };
   if (m === 'GET' && act === 'qr.svg' && !pub) { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' }); res.end(payQrSvg(pid, req.headers.host)); return true; }
   if (m === 'POST' && act === 'test' && !pub) { const d = payDoc(pid); if (d && d.provider === 'test') { try { payComplete(pid, 'QR결제(테스트)'); } catch (e) { } } back(); return true; }
   if (m === 'POST' && act === 'cancel') { payCancel(pid, 'phone'); back(); return true; }
+  if (m === 'GET' && act === 'state') { const d = payDoc(pid); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ status: d ? (d.status === 'pending' && Date.now() > d.expiresAt ? 'expired' : d.status) : 'none' })); return true; }
   if (m === 'POST' && act === 'begin') { json(res, 200, tossBegin(pid)); return true; }
   if (m === 'GET' && act === 'ok') { await tossSuccess(pid, u.searchParams); back(); return true; }
   if (m === 'GET' && act === 'fail') {
