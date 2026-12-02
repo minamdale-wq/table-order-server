@@ -2602,6 +2602,7 @@ const TOSS_API = (process.env.TOD_TOSS_API || 'https://api.tosspayments.com').re
 const TOSS_SDK = process.env.TOD_TOSS_SDK || 'https://js.tosspayments.com/v2/standard';
 const payCfg = () => ({ mode: 'off', counter: true, ...((((store.get('config/main') || {}).data || {}).payment) || {}) });
 const tossConf = () => (conf && conf.pay) || {};
+const PAY_MAX_LIVE = 200000; // 실결제 1회 최고가(토스에 신고한 금액) — 넘으면 QR 결제 불가
 const keyKind = k => /^test_/.test(String(k || '')) ? 'test' : /^live_/.test(String(k || '')) ? 'live' : '';
 const keyHint = k => k ? String(k).slice(0, 8) + '…' + String(k).slice(-4) : '';
 function normBase(u) {
@@ -2614,7 +2615,7 @@ function publicBase() { const c = tossConf(); return c.tunnel === 'manual' ? nor
 function tossReady() {
   const c = tossConf();
   if (!c.clientKey || !c.secretKey) return '토스페이먼츠 키가 아직 없습니다. 설정 → QR 결제 → 토스 설정에서 키를 넣어 주세요';
-  if (keyKind(c.secretKey) !== 'test') return '지금은 테스트 키(test_)로만 결제할 수 있습니다';
+  if (!keyKind(c.secretKey)) return '시크릿 키 형식이 올바르지 않습니다. 설정 → QR 결제 → 토스 설정에서 키를 다시 넣어 주세요';
   if (!publicBase()) return tossConf().tunnel === 'manual' ? '외부 주소가 비어 있습니다. 설정 → QR 결제 → 토스 설정을 확인해 주세요' : '외부 연결(터널)이 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요';
   return '';
 }
@@ -2647,11 +2648,13 @@ function payStart(b, host) {
   const tid = String(b.tabletId || ''); const t = store.get('tablets/' + tid);
   if (!/^[\w-]{1,40}$/.test(tid) || !t || !t.data) throw new E(400, 'invalid_argument', '태블릿 정보 오류');
   const { items, total } = priceItems(b.items);
+  const live = pc.mode === 'toss' && keyKind(tossConf().secretKey) === 'live';
+  if (live && t.data.testMode) throw new E(400, 'test_tablet_live', '이 태블릿은 테스트 모드입니다. 실결제 키가 켜져 있어 QR 결제를 쓸 수 없어요. 직원에게 말씀해 주세요');
+  if (live && total > PAY_MAX_LIVE) throw new E(400, 'pay_too_large', 'QR 결제는 한 번에 ' + PAY_MAX_LIVE.toLocaleString('ko-KR') + '원까지 가능합니다. 직원에게 말씀해 주세요');
   let base;
   if (pc.mode === 'toss') { const why = tossReady(); if (why) throw new E(503, 'pay_not_ready', why); base = publicBase(); }
   else { const h = /^[\w.\-]+(:\d+)?$/.test(String(host || '')) ? host : ('localhost:' + PORT); base = 'http://' + h; }
   const now = Date.now(), pid = 'p' + now.toString(36) + crypto.randomBytes(8).toString('hex');
-  const live = pc.mode === 'toss' && keyKind(tossConf().secretKey) === 'live';
   const d = { status: 'pending', provider: pc.mode, tabletId: tid, tabletName: t.data.name || '', place: t.data.place || '', items, total, test: !!t.data.testMode || !live, createdAt: now, expiresAt: now + (pc.mode === 'toss' ? PAY_TTL_TOSS : PAY_TTL), dateKey: dayKey(new Date(now)), payUrl: base + '/pay/' + pid, tries: 0 };
   applyOps([{ op: 'set', path: 'payments/' + pid, data: d }], true);
   return { id: pid, total, expiresAt: d.expiresAt, payUrl: d.payUrl, provider: d.provider };
@@ -2968,16 +2971,23 @@ function paySetupInfo() {
   };
 }
 function paySetupSave(b) {
-  conf.pay = { ...(conf.pay || {}) };
+  const prev = { ...(conf.pay || {}) };
+  conf.pay = { ...prev };
+  const wid = /^(test|live)_g[cs]k_/;
   if (b.clientKey !== undefined) {
     const k = String(b.clientKey || '').trim();
-    if (k && !/^test_ck_[A-Za-z0-9_]{6,120}$/.test(k)) throw new E(400, 'invalid_key', /^test_gck_/.test(k) ? '결제위젯 키입니다. 개발자센터 → API 키 → "API 개별 연동 키"의 클라이언트 키(test_ck_…)를 넣어 주세요' : /^live_/.test(k) ? '실결제 키(live_)는 2단계에서 엽니다. 지금은 테스트 키(test_ck_…)를 넣어 주세요' : '클라이언트 키는 test_ck_ 로 시작합니다');
+    if (k && !/^(test|live)_ck_[A-Za-z0-9_]{6,120}$/.test(k)) throw new E(400, 'invalid_key', wid.test(k) ? '결제위젯 키입니다. 개발자센터 → API 키 → "API 개별 연동 키"의 클라이언트 키(test_ck_… 또는 live_ck_…)를 넣어 주세요' : '클라이언트 키는 test_ck_… 또는 live_ck_… 로 시작해야 합니다');
     conf.pay.clientKey = k;
   }
   if (b.secretKey !== undefined && String(b.secretKey).trim()) {
     const k = String(b.secretKey).trim();
-    if (!/^test_sk_[A-Za-z0-9_]{6,120}$/.test(k)) throw new E(400, 'invalid_key', /^test_gsk_/.test(k) ? '결제위젯 키입니다. "API 개별 연동 키"의 시크릿 키(test_sk_…)를 넣어 주세요' : /^live_/.test(k) ? '실결제 키(live_)는 2단계에서 엽니다. 지금은 테스트 키(test_sk_…)를 넣어 주세요' : '시크릿 키는 test_sk_ 로 시작합니다');
+    if (!/^(test|live)_sk_[A-Za-z0-9_]{6,120}$/.test(k)) throw new E(400, 'invalid_key', wid.test(k) ? '결제위젯 키입니다. "API 개별 연동 키"의 시크릿 키(test_sk_… 또는 live_sk_…)를 넣어 주세요' : '시크릿 키는 test_sk_… 또는 live_sk_… 로 시작해야 합니다');
     conf.pay.secretKey = k;
+  }
+  if (!b.clearKeys && conf.pay.clientKey && conf.pay.secretKey) {
+    const ck = String(conf.pay.clientKey).startsWith('live_') ? 'live' : 'test', sk = keyKind(conf.pay.secretKey);
+    if (ck !== sk) { conf.pay = prev; throw new E(400, 'key_mismatch', '클라이언트 키와 시크릿 키의 종류가 다릅니다 (' + (ck === 'live' ? '클라이언트=실결제, 시크릿=테스트' : '클라이언트=테스트, 시크릿=실결제') + '). 같은 종류끼리 넣어 주세요'); }
+    if (sk === 'live' && keyKind(prev.secretKey) !== 'live' && b.confirmLive !== true) { conf.pay = prev; throw new E(409, 'confirm_live', '실결제 키입니다. 저장하면 손님 카드에서 실제로 돈이 나갑니다. 확인 후 다시 저장해 주세요'); }
   }
   if (b.clearKeys) { delete conf.pay.clientKey; delete conf.pay.secretKey; }
   if (b.tunnel !== undefined) conf.pay.tunnel = b.tunnel === 'manual' ? 'manual' : 'cloudflare';
@@ -2987,7 +2997,7 @@ function paySetupSave(b) {
     if (v && !/^https:/.test(v)) throw new E(400, 'invalid_url', '외부 주소는 https:// 로 시작해야 합니다');
     conf.pay.publicUrl = normBase(v);
   }
-  saveConf(); log('QR 결제(토스) 설정을 바꿨습니다'); tunSync();
+  saveConf(); log('QR 결제(토스) 설정을 바꿨습니다' + (keyKind(conf.pay.secretKey) === 'live' ? ' (실결제 키)' : '')); tunSync();
   return paySetupInfo();
 }
 async function payVerify() {

@@ -941,14 +941,14 @@ const laterOn=()=>{const pm=payCfgC();if(pm.mode==='off'||!window.TOD_API)return
 const payProvC=()=>{const pm=payCfgC();return pm.mode!=='off'?pm.mode:(pm.prov||'test')};
 function payStatText(){const x=S.paySetup;if(Date.now()-(S.paySetupAt||0)>5000)setTimeout(loadPaySetup,0);if(!x)return '토스 연결 상태 확인 중…';
  const t=x.tunnel==='manual'?'직접 입력한 주소':({off:'꺼짐 (QR 결제를 켜면 연결)',downloading:'연결 프로그램 받는 중…',starting:'연결 중…',ready:'연결됨',error:'오류 — '+(x.tun.err||'')}[x.tun.state]||x.tun.state);
- return (x.secretSet&&x.clientKey?'✓ 키 저장됨 ('+(x.keyKind==='test'?'테스트 키':'실결제 키')+')':'✗ 키 없음')+' · 외부 연결: '+esc(t)+(x.ready?' · <b>결제 가능</b>':x.why?' · <b>'+esc(x.why)+'</b>':'')}
+ return (x.secretSet&&x.clientKey?'✓ 키 저장됨 ('+(x.keyKind==='test'?'테스트 키':'실결제 키')+')':'✗ 키 없음')+' · 외부 연결: '+esc(t)+(x.ready?' · <b>결제 가능</b>':x.why?' · <b>'+esc(x.why)+'</b>':'')+(x.keyKind==='live'?'<br><b>⚠ 실결제 키입니다 — 손님 카드에서 실제로 돈이 나갑니다.</b>'+(x.tunnel!=='manual'?' 지금은 서버를 다시 켜면 바뀌는 임시 주소를 쓰고 있어, 결제 중에 서버가 꺼지면 결제가 어긋날 수 있어요.':''):'')}
 async function loadPaySetup(){if(!window.TOD_API||S.paySetupBusy)return;S.paySetupBusy=true;S.paySetupAt=Date.now();try{S.paySetup=await window.TOD_API('/api/pay/setup')}catch(e){S.paySetup=null}finally{S.paySetupBusy=false}
  const el=$('#payStat');if(el)el.innerHTML=S.paySetup?payStatText():'상태를 불러오지 못했습니다 (관리 PIN 확인)';if(S.mctx&&S.mctx.type==='tossset')tossStatus()}
 function tossSetModal(){const x=S.paySetup||{};S.mctx={type:'tossset',ck:x.clientKey||'',sk:'',tunnel:x.tunnel||'cloudflare',url:x.publicUrl||''};const c=S.mctx;
- openModal(`<h2>토스페이먼츠 설정 (1단계 · 테스트)</h2>
- <div class="notice">토스페이먼츠 <b>개발자센터 → API 키 → API 개별 연동 키</b>의 <b>테스트</b> 키를 넣어 주세요. 결제위젯 키(test_gck_)가 아닙니다. 키는 이 매장 서버 컴퓨터(data 폴더)에만 저장되고 화면·GitHub에는 올라가지 않습니다.</div>
- <div class="form"><label class="full">클라이언트 키<input data-f="ck" value="${esc(c.ck)}" placeholder="test_ck_…" autocomplete="off" spellcheck="false"></label>
- <label class="full">시크릿 키<input data-f="sk" type="password" value="" placeholder="${x.secretSet?'저장됨 '+esc(x.secretHint)+' · 바꿀 때만 입력':'test_sk_…'}" autocomplete="new-password" spellcheck="false"></label>
+ openModal(`<h2>토스페이먼츠 설정</h2>
+ <div class="notice">토스페이먼츠 <b>개발자센터 → API 키 → API 개별 연동 키</b>의 키를 넣어 주세요. <b>테스트 키</b>(test_…)는 돈이 나가지 않고, <b>라이브 키</b>(live_…)는 손님 카드에서 <b>실제로 돈이 나갑니다</b>. 클라이언트 키와 시크릿 키는 같은 종류끼리 넣어 주세요. 결제위젯 키(…gck/gsk)는 쓰지 않습니다. 키는 이 매장 서버 컴퓨터(data 폴더)에만 저장되고 화면·GitHub에는 올라가지 않습니다.</div>
+ <div class="form"><label class="full">클라이언트 키<input data-f="ck" value="${esc(c.ck)}" placeholder="test_ck_… 또는 live_ck_…" autocomplete="off" spellcheck="false"></label>
+ <label class="full">시크릿 키<input data-f="sk" type="password" value="" placeholder="${x.secretSet?'저장됨 '+esc(x.secretHint)+' · 바꿀 때만 입력':'test_sk_… 또는 live_sk_…'}" autocomplete="new-password" spellcheck="false"></label>
  <label class="full">외부 주소 (손님 휴대폰이 여는 주소)<select data-f="tunnel"><option value="cloudflare"${c.tunnel!=='manual'?' selected':''}>자동 · Cloudflare 무료 임시 주소 (가입 필요 없음)</option><option value="manual"${c.tunnel==='manual'?' selected':''}>직접 입력 · 내 도메인·고정 터널</option></select></label>
  <label class="full">직접 입력 주소 (직접 입력일 때만)<input data-f="url" value="${esc(c.url)}" placeholder="https://pay.example.com" autocomplete="off" spellcheck="false"></label></div>
  <div class="notice" id="tossStat"></div>
@@ -1179,7 +1179,7 @@ function vSettings(){const c=S.config;const t=me()||{};
  ${window.TOD_API?(()=>{const pm=payCfgC(),on=pm.mode!=='off';return `<div class="panel"><h3>QR 결제</h3>
  <button class="opsw paysw ${on?'is-open':'is-closed'}" data-act="paytoggle"><span class="seg so">${on?'● ':''}QR 결제 가능</span><span class="seg sc">${on?'':'● '}불가능</span></button>
  <span class="fine">${on?'주문할 때 손님 화면에 <b>QR 결제</b> 버튼이 보입니다.':'손님 화면에 QR 결제가 <b>보이지 않고</b>, 지금처럼 카운터에서 후불로 결제합니다.'}</span>
- <label class="form"><span>결제 연결</span><select id="payProv"><option value="test"${payProvC()==='test'?' selected':''}>가짜 결제 · 매장 와이파이에서만, 돈이 나가지 않음</option><option value="toss"${payProvC()==='toss'?' selected':''}>토스페이먼츠 · 테스트 키 (돈이 나가지 않음)</option></select></label>
+ <label class="form"><span>결제 연결</span><select id="payProv"><option value="test"${payProvC()==='test'?' selected':''}>가짜 결제 · 매장 와이파이에서만, 돈이 나가지 않음</option><option value="toss"${payProvC()==='toss'?' selected':''}>토스페이먼츠 (테스트 키는 돈이 나가지 않음)</option></select></label>
  ${payProvC()==='toss'?`<div class="fine" id="payStat">${payStatText()}</div><button class="btn ghost" data-act="tossset">토스 설정 (키 · 외부 연결)</button>`:''}</div>`})():''}
  ${window.TOD_API?(()=>{const pm=payCfgC(),qr=pm.mode!=='off',on=laterOn();return `<div class="panel"><h3>후불 결제 (카운터에서 결제)</h3>
  <button class="opsw paysw ${on?'is-open':'is-closed'}" data-act="latertoggle"><span class="seg so">${on?'● ':''}후불 결제 가능</span><span class="seg sc">${on?'':'● '}불가능</span></button>
@@ -1298,7 +1298,7 @@ async function act(a,d,b){const c=S.mctx;
  case 'qrcancel':{const id=S.mctx&&S.mctx.id;if(id){let r=null;try{r=await window.TOD_API('/api/pay/cancel',{id})}catch(e){}if(r&&r.busy){toast(r.message||'휴대폰에서 결제를 확인하는 중입니다','bad');break}if(r&&r.status==='paid')break}qrStop();S.mctx=null;closeModal();reviewModal();break}
  case 'qrtest':{const id=S.mctx&&S.mctx.id;if(!id)break;b.disabled=true;try{await fetch('/pay/'+id+'/test',{method:'POST'})}catch(e){toast('테스트 결제를 보내지 못했습니다','bad')}b.disabled=false;break}
  case 'tossset':{S.tossVerify='';await loadPaySetup();tossSetModal();break}
- case 'tosssave':{b.disabled=true;try{const q={clientKey:String(c.ck||'').trim(),tunnel:c.tunnel,publicUrl:c.tunnel==='manual'?String(c.url||'').trim():''};if(String(c.sk||'').trim())q.secretKey=String(c.sk).trim();
+ case 'tosssave':{const nowLive=/^live_/.test(String(c.ck||'').trim())||/^live_/.test(String(c.sk||'').trim());if(nowLive&&(S.paySetup||{}).keyKind!=='live'){if(!armed(b)){toast('실결제 키입니다. 저장하면 손님 카드에서 실제로 돈이 나갑니다. 맞으면 한 번 더 누르세요','bad');break}}b.disabled=true;try{const q={clientKey:String(c.ck||'').trim(),tunnel:c.tunnel,publicUrl:c.tunnel==='manual'?String(c.url||'').trim():''};if(nowLive)q.confirmLive=true;if(String(c.sk||'').trim())q.secretKey=String(c.sk).trim();
   S.paySetup=await window.TOD_API('/api/pay/setup',q);S.paySetupAt=Date.now();c.sk='';const i=modal.querySelector('[data-f="sk"]');if(i){i.value='';i.placeholder='저장됨 '+S.paySetup.secretHint+' · 바꿀 때만 입력'}toast('토스 설정을 저장했습니다','ok');tossStatus()}
   catch(e){toast(e.message||'저장하지 못했습니다','bad')}finally{b.disabled=false}break}
  case 'tossverify':{b.disabled=true;S.tossVerify='확인 중…';tossStatus();try{const r=await window.TOD_API('/api/pay/verify',{});S.tossVerify=[r.key,r.pub].filter(Boolean).map(v=>(v.ok?'✓ ':'✗ ')+esc(v.msg)).join('<br>')}catch(e){S.tossVerify='✗ '+esc(e.message||'확인하지 못했습니다')}finally{b.disabled=false}tossStatus();break}
