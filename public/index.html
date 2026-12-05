@@ -535,6 +535,7 @@ ICON.mute=SV('<path d="M4 9h4l5-4v14l-5-4H4Z"/><path d="M17 9.5l5 5M22 9.5l-5 5"
 S.vol={v:50,m:false};
 const startVol=()=>{const n=Number((S.config||{}).startVol);return (S.config||{}).startVol!=null&&Number.isFinite(n)?Math.max(0,Math.min(100,n)):5};
 function loadVol(){S.vol={v:startVol(),m:false}}
+const unmuteVol=()=>{const v=startVol();return v>0?v:5}; /* 음량 0에서 음소거를 풀 때 올라가는 크기: 설정의 시작 소리 크기(0이면 5) */
 function saveVol(){try{localStorage.setItem('tod_vol_'+S.dev,JSON.stringify(S.vol))}catch(e){}}
 const volOff=()=>!!(S.vol.m||!S.vol.v||S.volBlocked); /* 반드시 true/false 로: undefined 를 classList.toggle 에 넘기면 켜졌다 꺼졌다 뒤집힘 */
 const canSound=()=>!!window.TODApp||!!(navigator.userActivation&&navigator.userActivation.hasBeenActive);
@@ -1298,8 +1299,8 @@ async function act(a,d,b){const c=S.mctx;
   if(a==='sldel'){if(!armed(b))return;l.splice(i,1)}else{const j=a==='slup'?i-1:i+1;if(j<0||j>=l.length)break;const t=l[i];l[i]=l[j];l[j]=t}
   if(await saveConfig({closedSlides:l}))counterTab();break}
  case 'closedimgreset':await saveConfig({closedImg:undefined});closedUI();counterTab();break;
- case 'vol':{const p=$('#volpop');const show=p&&p.hidden;if(show&&S.vol.m){S.vol.m=false;if(!S.vol.v)S.vol.v=50;S.volBlocked=false;applyVol();saveVol()}volPop(show);break}
- case 'volmute':S.vol.m=!S.vol.m;if(!S.vol.m&&!S.vol.v)S.vol.v=50;S.volBlocked=false;applyVol();saveVol();volPop(true);break;
+ case 'vol':{const p=$('#volpop');const show=p&&p.hidden;if(show&&S.vol.m){S.vol.m=false;if(!S.vol.v)S.vol.v=unmuteVol();S.volBlocked=false;applyVol();saveVol()}volPop(show);break}
+ case 'volmute':S.vol.m=!S.vol.m;if(!S.vol.m&&!S.vol.v)S.vol.v=unmuteVol();S.volBlocked=false;applyVol();saveVol();volPop(true);break;
  case 'appsettings':closeModal();try{window.TODApp.openSettings()}catch(e){}break;
  case 'menuexport':menuExport();break;
  case 'pports':try{const r=await window.TOD_API('/api/print/ports');S.pPorts=r.ports||[];counterTab();if(!S.pPorts.length)toast('COM 포트를 찾지 못했습니다','bad')}catch(e){toast(e.message||'포트를 찾지 못했습니다','bad')}break;
