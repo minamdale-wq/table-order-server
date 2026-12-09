@@ -344,6 +344,9 @@ main#kmain{padding:clamp(14px,2.4vw,32px) max(3vw,16px);max-width:1500px;margin:
 .ticket li{display:flex;justify-content:space-between;gap:8px}.ticket li small{color:var(--mute)}
 .ticket footer{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);padding-top:8px}
 .ticket .acts{display:flex;flex-wrap:wrap;gap:6px}
+.ticket .acts .paybtn{min-height:48px;padding:8px 26px;font-size:18px;font-weight:800}.ticket .acts .back{margin-left:auto;font-size:13px}
+.p1sum{display:flex;justify-content:space-between;align-items:center;font-size:28px;font-weight:800;margin:10px 0 4px}
+.p1m{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.p1m .btn{min-height:78px;font-size:24px;font-weight:800}.p1etc{margin-top:8px;text-align:right}
 .tag{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600;background:var(--turf2);white-space:nowrap}
 .tag.unpaid{background:light-dark(#ffe9dc,#3a2010);color:light-dark(#b3460c,#ffa36b)}.tag.paid{background:light-dark(#dff4e8,#123522);color:var(--ok)}
 .tag.test{background:#ffd24d;color:#3a2a00}.tag.off{background:light-dark(#ffe6e2,#3a1410);color:var(--bad)}.tag.on{background:light-dark(#dff4e8,#123522);color:var(--ok)}
@@ -628,6 +631,7 @@ function toast(msg,kind){const t=$('#toast');t.textContent=msg;t.className='show
 function openModal(html,cls){modal.innerHTML='<div class="sheet '+(cls||'')+'" role="dialog" aria-modal="true">'+html+'</div>';modal.hidden=false}
 function closeModal(){modal.hidden=true;modal.innerHTML='';S.mctx=null}
 modal.addEventListener('click',e=>{if(e.target===modal&&!(S.mctx&&S.mctx.lock))closeModal()});
+const d2b=u=>{const i=u.indexOf(',');const h=u.slice(5,i);const t=h.split(';')[0]||'application/octet-stream';const b64=/;base64/i.test(h);const raw=b64?atob(u.slice(i+1)):decodeURIComponent(u.slice(i+1));const a=new Uint8Array(raw.length);for(let k=0;k<raw.length;k++)a[k]=raw.charCodeAt(k)&255;return new Blob([a],{type:t})};
 const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),ms))]);
 const busy=new Set();
 async function w(path,fn){if(busy.has(path)){toast('처리 중입니다…');return false}busy.add(path);
@@ -642,7 +646,9 @@ const subsAll=c=>{const s=subsOf(c);S.menu.forEach(m=>{if(m.cat===c&&m.sub&&!s.i
 const menuById=id=>S.menu.find(m=>m.id===id);
 
 /* ---- 메뉴·설정 내보내기: 다른 서버(테스트용 ↔ 매장)로 옮기는 파일. 주문 내역은 넣지 않음 ---- */
-function dlFile(name,text,type){const b=new Blob([text],{type:type||'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},3000)}
+/* claude.ai 테스트판: 프레임 안 <a download>는 막혀 있어 downloads 기능으로 저장(서버판은 그대로) */
+async function capSave(name,b){if(window.TOD_API||!window.claude||!window.claude.use)return false;let d=null;try{d=await window.claude.use('downloads')}catch(e){}if(!d)return false;await d.save({filename:name,data:b});return true}
+async function dlFile(name,text,type){const b=text instanceof Blob?text:new Blob([text],{type:type||'application/json'});if(await capSave(name,b))return;const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},3000)}
 const toDataURL=bl=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(bl)});
 async function menuExport(){if(!S.menu.length)return toast('내보낼 메뉴가 없습니다','bad');S.mctx={type:'exporting',lock:true};openModal('<h2>내보내는 중…</h2><div class="notice" id="expProg">준비 중</div>');
  const items=[];let n=0,miss=0;for(const m of [...S.menu].sort((a,b)=>(a.sort||0)-(b.sort||0))){n++;const pr=$('#expProg');if(pr)pr.textContent=n+' / '+S.menu.length+' · '+m.name;
@@ -655,8 +661,8 @@ async function menuExport(){if(!S.menu.length)return toast('내보낼 메뉴가 
  const d={format:'table-order-menu',version:2,note:(c.storeName||'테이블 오더')+' 메뉴·설정 '+new Date().toLocaleString('ko-KR'),categories:c.categories||[],subcats:c.subcats||{},
   config:{storeName:c.storeName||'',callReasons:c.callReasons||[],voice:c.voice||undefined,videoPct:c.videoPct||undefined,gridCols:c.gridCols||undefined,startVol:c.startVol!=null?c.startVol:undefined,closedSlides:slOut.length?slOut:undefined,closedInterval:c.closedInterval||undefined,closedOrder:c.closedOrder||undefined,videoOrder:c.videoOrder||undefined,printer:c.printer||undefined,closedImg,youtube:yt,videoFiles:vFiles},tablets:tabs,items};
  const day=new Date();const fn='메뉴-설정-'+day.getFullYear()+String(day.getMonth()+1).padStart(2,'0')+String(day.getDate()).padStart(2,'0')+'.json';
- try{dlFile(fn,JSON.stringify(d));S.mctx=null;closeModal();toast(items.length+'개 메뉴와 설정을 내보냈습니다'+(miss?' (사진 '+miss+'개 못 가져옴)':'')+(vFiles?' · 동영상 파일 '+vFiles+'개는 파일에 들어가지 않으니 따로 올려 주세요':'')+'. 다른 서버의 메뉴 관리 → 가져오기로 넣으세요','ok')}
- catch(x){S.mctx=null;closeModal();toast('파일을 내려받지 못했습니다','bad')}}
+ try{await dlFile(fn,JSON.stringify(d));S.mctx=null;closeModal();toast(items.length+'개 메뉴와 설정을 내보냈습니다'+(miss?' (사진 '+miss+'개 못 가져옴)':'')+(vFiles?' · 동영상 파일 '+vFiles+'개는 파일에 들어가지 않으니 따로 올려 주세요':'')+'. 다른 서버의 메뉴 관리 → 가져오기로 넣으세요','ok')}
+ catch(x){S.mctx=null;closeModal();toast(x&&x.code==='declined'?'저장을 취소했습니다':'파일을 내려받지 못했습니다'+(x&&x.code?' ('+x.code+')':''),'bad')}}
 
 /* ---- 손님 화면 진행 안내: 수락 대기 → 수락됨(문구+음성) ---- */
 function custOrders(first){S.ordSeen=S.ordSeen||new Map();for(const o of S.orders){const pv=S.ordSeen.get(o.id);if(!first&&pv==='new'&&o.status==='accepted')custFlash('order');if(!first&&pv&&pv!=='canceled'&&o.status==='canceled')custFlash('cancel','주문이 취소됐습니다.'+(o.pay==='refunded'?' 결제도 함께 취소(환불)됐어요.':' 궁금한 점은 직원을 불러 주세요.'));S.ordSeen.set(o.id,o.status)}custNoteUI()}
@@ -819,7 +825,7 @@ function adminGate(){
    else{const r=await window.TOD_API('/api/auth/check',{pin:p});if(!r.ok)return toast('PIN이 맞지 않습니다','bad')}
    LS.set('tod.admin',p);S.adminOk=true;S.role=null;route()}
   catch(err){if(err.code==='already_set'){S.pinSet=true;adminGate();toast('이미 PIN이 있습니다. 그 PIN을 입력해 주세요')}else toast(err.code==='rate_limited'?'여러 번 틀렸습니다. 5분 뒤 다시 해 주세요':'서버에 연결할 수 없습니다','bad')}})}
-function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function dl(name,text,type){if(await capSave(name,text instanceof Blob?text:new Blob([text],{type})))return;const a=document.createElement('a');a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 async function loadInfo(){try{S.info=await window.TOD_API('/api/info');if(S.tab==='settings')counterTab()}catch(e){}}
 
 /* ---------- 실시간 연결 상태 ---------- */
@@ -1046,7 +1052,7 @@ function counterTab(){
 }
 function orderNo(o){if(o.test)return 'T';const same=S.orders.filter(x=>x.dateKey===o.dateKey&&!x.test);return String(same.findIndex(x=>x.id===o.id)+1)}
 function ticket(o){const btn=(a,l,c)=>`<button class="btn sm ${c||''}" data-act="${a}" data-id="${esc(o.id)}">${l}</button>`;
- const acts={new:btn('oacc','수락')+(window.TOD_API&&pcfg().on?btn('oprint','출력','ghost'):'')+btn('oedit','수정','ghost')+btn('ocan','취소','ghost'),accepted:btn('odone','전달 완료')+(window.TOD_API&&pcfg().on?btn('oprint','출력','ghost'):'')+btn('oedit','수정','ghost')+btn('ocan','취소','ghost'),done:btn('oback','수락으로 되돌리기','ghost'),canceled:''}[o.status]||'';
+ const acts={new:btn('oacc','수락')+(window.TOD_API&&pcfg().on?btn('oprint','출력','ghost'):'')+btn('oedit','수정','ghost')+btn('ocan','취소','ghost'),accepted:btn('odone','전달 완료')+(window.TOD_API&&pcfg().on?btn('oprint','출력','ghost'):'')+btn('oedit','수정','ghost')+btn('ocan','취소','ghost'),done:(o.pay!=='paid'&&o.pay!=='refunded'?btn('opay','결제하기','paybtn'):'')+btn('oback','수락으로 되돌리기','ghost back'),canceled:''}[o.status]||'';
  return `<article class="ticket st-${esc(o.status)}"><header><b>#${orderNo(o)}</b><span>${esc(o.place||o.tabletName||o.tabletId)}</span>${o.test?'<span class="tag test">테스트</span>':''}<time>${o.dateKey!==S.today?'어제 ':''}${hm(o.createdAt)}</time></header>
  <ul>${(o.items||[]).map(i=>`<li><span>${esc(i.name)}${(i.opts||[]).length?` <small>(${esc(i.opts.map(x=>x.n).join(', '))})</small>`:''}</span><b>×${i.qty}</b></li>`).join('')}</ul>
  ${o.memo?`<div class="memo">${esc(o.memo)}</div>`:''}${o.status==='canceled'&&o.cancelReason?`<div class="memo">취소 사유: ${esc(o.cancelReason)}</div>`:''}
@@ -1066,6 +1072,14 @@ function vSettle(){
  return `<div class="bar"><h2>후불 정산</h2></div><div class="cards">${cs.map(t=>{const u=unpaidOf(t.id);const sum=u.reduce((s,o)=>s+(o.total||0),0);
   return `<button class="panel" style="text-align:left" data-act="settle" data-id="${esc(t.id)}"><h3>${esc(t.place||t.name)}</h3><span class="fine">${esc(t.name)}</span><b style="font-size:26px">${won(sum)}</b><span>${u.length?'미결제 '+u.length+'건':'미결제 없음'}</span></button>`}).join('')||'<div class="empty">주문용 태블릿이 없습니다</div>'}</div>
  <p class="fine">실제 결제는 기존 카드단말기·현금으로 받고, 여기서는 결제 완료를 기록합니다. 카드단말기(VAN) 연동 여부 ${NEED} · 결제수단 목록 ${NEED}</p>`}
+/* 주문 한 건 결제(전달 완료 카드의 '결제하기'): 결제 수단을 누르면 바로 기록 */
+function pay1Modal(){const o=S.orders.find(x=>x.id===S.mctx.id);if(!o){closeModal();return}
+ openModal(`<h2>${esc(o.place||o.tabletName||o.tabletId)} · #${orderNo(o)} 결제</h2><div class="review"><ul>${(o.items||[]).map(i=>`<li><span>${esc(i.name)}${(i.opts||[]).length?` <small>(${esc(i.opts.map(x=>x.n).join(', '))})</small>`:''}</span><b>×${i.qty}</b></li>`).join('')}</ul></div>
+ <div class="p1sum"><span>합계</span><span>${won(o.total)}</span></div>
+ <div class="fine">실제 결제는 카드단말기·현금으로 받고, 결제 수단을 누르면 '결제 완료'로 기록됩니다.</div>
+ <div class="p1m">${METHODS.filter(m=>m!=='기타').map(m=>`<button class="btn" data-act="pay1go" data-m="${m}">${m}</button>`).join('')}</div>
+ <div class="p1etc"><button class="btn ghost sm" data-act="pay1go" data-m="기타">기타</button></div>
+ <div class="mfoot"><button class="btn ghost" data-act="close">닫기</button></div>`)}
 function payModal(){const c=S.mctx;const t=S.tablets.find(x=>x.id===c.tid)||{};const u=unpaidOf(c.tid);
  c.sel=new Set([...c.sel].filter(id=>u.some(o=>o.id===id)));const sum=u.filter(o=>c.sel.has(o.id)).reduce((s,o)=>s+(o.total||0),0);
  const paid=S.orders.filter(o=>o.tabletId===c.tid&&!o.test&&o.pay==='paid'&&o.status!=='canceled');
@@ -1275,7 +1289,11 @@ async function act(a,d,b){const c=S.mctx;
  case 'showtest':S.showTest=b.checked;counterTab();break;
  case 'oacc':{const o=S.orders.find(x=>x.id===d.id);if(o)await updOrder(o,{status:'accepted'},'접수');renderAlert();break}
  case 'odone':{const o=S.orders.find(x=>x.id===d.id);if(o)await updOrder(o,{status:'done'},'전달 완료');break}
- case 'oback':{const o=S.orders.find(x=>x.id===d.id);if(o)await updOrder(o,{status:'accepted'},'접수로 되돌림');break}
+ case 'oback':{const o=S.orders.find(x=>x.id===d.id);if(o&&armed(b))await updOrder(o,{status:'accepted'},'접수로 되돌림');break}
+ case 'opay':{const o=S.orders.find(x=>x.id===d.id);if(!o)break;S.mctx={type:'pay1',id:o.id};pay1Modal();break}
+ case 'pay1go':{const o=S.orders.find(x=>x.id===(c&&c.id));const m=d.m;if(!o||!m)break;if(o.pay==='paid'){closeModal();S.mctx=null;break}
+  document.querySelectorAll('#modal [data-act=pay1go]').forEach(x=>x.disabled=true);
+  if(await updOrder(o,{pay:'paid',payMethod:m,paidAt:NOW()},'결제 완료 ('+m+')')){S.mctx=null;closeModal();toast('#'+orderNo(o)+' '+won(o.total)+' 결제 완료 ('+m+')로 기록했습니다','ok')}else pay1Modal();break}
  case 'ocan':{const o=S.orders.find(x=>x.id===d.id);if(o)cancelModal(o);break}
  case 'ocango':{const o=S.orders.find(x=>x.id===c.id);if(!o)break;
   if(c.qr&&!c.force){b.disabled=true;try{await window.TOD_API('/api/pay/refund',{id:o.id,reason:c.reason||''});closeModal();toast('주문과 결제를 취소했습니다','ok')}catch(e){cancelModal(o,(e.message||'결제 취소에 실패했습니다')+' — 결제는 그대로 두고 주문만 취소하려면 "주문만 취소"를 누르세요 (환불은 토스페이먼츠 상점관리자에서 직접).',c.reason)}finally{b.disabled=false}break}
@@ -1351,9 +1369,9 @@ async function act(a,d,b){const c=S.mctx;
   const cats0=[...(S.config.categories||[])];(d.categories||[]).forEach(x=>{if(typeof x==='string'&&!cats0.includes(x))cats0.push(x)});items.forEach(it=>{if(!cats0.includes(it.cat))cats0.push(it.cat)});
   const sc={...(S.config.subcats||{})};Object.entries(d.subcats||{}).forEach(([k,v])=>{const cur=[...(sc[k]||[])];(Array.isArray(v)?v:[]).forEach(x=>{if(typeof x==='string'&&!cur.includes(x))cur.push(x)});sc[k]=cur});
   const extra={};if(applyCfg&&d.config&&typeof d.config==='object'){const k=d.config;if(typeof k.storeName==='string')extra.storeName=k.storeName.slice(0,40);if(Array.isArray(k.callReasons))extra.callReasons=k.callReasons.filter(x=>typeof x==='string').slice(0,20);if(k.voice&&typeof k.voice==='object')extra.voice=k.voice;if(k.videoOrder==='random'||k.videoOrder==='seq')extra.videoOrder=k.videoOrder;if(Number(k.videoPct))extra.videoPct=Math.max(20,Math.min(60,Number(k.videoPct)));if([2,3,4].includes(Number(k.gridCols)))extra.gridCols=Number(k.gridCols);if(k.startVol!=null&&Number.isFinite(Number(k.startVol)))extra.startVol=Math.max(0,Math.min(100,Number(k.startVol)));if(Number(k.closedInterval))extra.closedInterval=Math.max(1,Math.min(10,Number(k.closedInterval)));if(k.closedOrder==='seq'||k.closedOrder==='random')extra.closedOrder=k.closedOrder;
-   if(Array.isArray(k.closedSlides)&&k.closedSlides.length){const out=[];for(const x of k.closedSlides.slice(0,SL_MAX)){if(!x||typeof x.img!=='string'||!x.img.startsWith('data:image/'))continue;try{const bl=await (await fetch(x.img)).blob();const r=await S.assets.upload(bl,{type:bl.type||'image/jpeg'});const dk=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v:'';out.push({id:r.id,on:x.on!==false,from:dk(x.from),to:dk(x.to),name:String(x.name||'').slice(0,60),...(x.keep===true&&out.filter(y=>y.keep).length<KEEP_MAX?{keep:true}:{})})}catch(e){}}if(out.length)extra.closedSlides=out}
+   if(Array.isArray(k.closedSlides)&&k.closedSlides.length){const out=[];for(const x of k.closedSlides.slice(0,SL_MAX)){if(!x||typeof x.img!=='string'||!x.img.startsWith('data:image/'))continue;try{const bl=d2b(x.img);const r=await S.assets.upload(bl,{type:bl.type||'image/jpeg'});const dk=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v:'';out.push({id:r.id,on:x.on!==false,from:dk(x.from),to:dk(x.to),name:String(x.name||'').slice(0,60),...(x.keep===true&&out.filter(y=>y.keep).length<KEEP_MAX?{keep:true}:{})})}catch(e){}}if(out.length)extra.closedSlides=out}
    if(k.printer&&typeof k.printer==='object'){const pc={...k.printer};const cur=S.config.printer||{};if(!/^COM\d/i.test(String(pc.port||''))&&cur.port)pc.port=cur.port;extra.printer=pc}
-   if(typeof k.closedImg==='string'&&k.closedImg.startsWith('data:image/')){try{const b=await (await fetch(k.closedImg)).blob();const r=await S.assets.upload(b,{type:b.type||'image/jpeg'});extra.closedImg=r.id}catch(x){}}
+   if(typeof k.closedImg==='string'&&k.closedImg.startsWith('data:image/')){try{const b=d2b(k.closedImg);const r=await S.assets.upload(b,{type:b.type||'image/jpeg'});extra.closedImg=r.id}catch(x){}}
    if(Array.isArray(k.youtube)&&k.youtube.length){const cur=vids();const add=k.youtube.filter(v=>v&&okYt(v.yt)&&!cur.some(x=>x.yt===v.yt)).map(v=>({yt:v.yt,name:String(v.name||'')}));if(add.length)extra.videos=[...cur,...add],extra.videoId=undefined,extra.videoName=undefined,extra.videoSize=undefined}
    if(Array.isArray(d.categories)&&d.categories.length){const src=d.categories.filter(x=>typeof x==='string');cats0.sort((a,b)=>{const ia=src.indexOf(a),ib=src.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)})}
    if(d.subcats&&typeof d.subcats==='object')for(const [kk,v] of Object.entries(d.subcats)){if(!Array.isArray(v)||!sc[kk])continue;sc[kk].sort((a,b)=>{const ia=v.indexOf(a),ib=v.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)})}
@@ -1361,7 +1379,7 @@ async function act(a,d,b){const c=S.mctx;
   await saveConfig({categories:cats0,subcats:sc,...extra});
   let ok=0,fail=0;const base=Date.now();const NN=x=>String(x||'').replace(/\s+/g,'').toLowerCase();const touched=new Set();
   for(let i=0;i<items.length;i++){const it=items[i];const pr=$('#impProg');if(pr)pr.textContent=(i+1)+' / '+items.length+' · '+it.name;
-   try{let img;if(typeof it.image==='string'&&it.image.startsWith('data:image/')){const b=await (await fetch(it.image)).blob();const r=await S.assets.upload(b,{type:b.type||'image/jpeg'});img=r.id}
+   try{let img;if(typeof it.image==='string'&&it.image.startsWith('data:image/')){const b=d2b(it.image);const r=await S.assets.upload(b,{type:b.type||'image/jpeg'});img=r.id}
     const ex=S.menu.find(m=>m.cat===it.cat&&m.name===it.name)||S.menu.find(m=>m.cat===it.cat&&NN(m.name)===NN(it.name));
     const fields={name:it.name.trim(),cat:it.cat,sub:typeof it.sub==='string'?it.sub:'',price:Math.max(0,Number(it.price)||0),desc:typeof it.desc==='string'?it.desc:'',sort:Number(it.sort)||0,updatedAt:NOW()};
     if(img)fields.img=img;if(typeof it.hidden==='boolean')fields.hidden=it.hidden;if(applyCfg&&typeof it.soldOut==='boolean')fields.soldOut=it.soldOut;if(Array.isArray(it.groups))fields.groups=it.groups.map(g=>({name:String(g.name||'').trim(),req:!!g.req,multi:!!g.multi,choices:(Array.isArray(g.choices)?g.choices:[]).map(x=>({name:String(x.name||'').trim(),price:Number(x.price)||0})).filter(x=>x.name)})).filter(g=>g.name&&g.choices.length);
