@@ -958,7 +958,8 @@ const payOn=()=>!!window.TOD_API&&payCfgC().mode!=='off';
 const laterOn=()=>{const pm=payCfgC();if(pm.mode==='off'||!window.TOD_API)return true;return pm.later!==undefined?pm.later!==false:pm.counter!==false};
 const payProvC=()=>{const pm=payCfgC();return pm.mode!=='off'?pm.mode:(pm.prov||'test')};
 function payStatText(){const x=S.paySetup;if(Date.now()-(S.paySetupAt||0)>5000)setTimeout(loadPaySetup,0);if(!x)return '토스 연결 상태 확인 중…';
- const t=x.tunnel==='manual'?'직접 입력한 주소':({off:'꺼짐 (QR 결제를 켜면 연결)',downloading:'연결 프로그램 받는 중…',starting:'연결 중…',ready:'연결됨',error:'오류 — '+(x.tun.err||'')}[x.tun.state]||x.tun.state);
+ const tn=x.tun||{},ago=v=>{const m=Math.max(0,Math.round(((x.now||Date.now())-v)/60000));return m<1?'방금':m+'분 전'};
+ const t=x.tunnel==='manual'?'직접 입력한 주소':({off:'꺼짐 (QR 결제를 켜면 연결)',downloading:'연결 프로그램 받는 중…',starting:'연결 중…',checking:'새 주소가 바깥에서 열리는지 확인 중…',ready:'연결됨'+(tn.lastOk?' (마지막 점검 정상 '+ago(tn.lastOk)+')':'')+(tn.bad?' — 점검 실패 '+tn.bad+'회, 다시 확인 중':''),error:'오류 — '+(tn.err||'')}[tn.state]||tn.state)+(tn.restarts?' · 서버가 켜진 뒤 새 주소로 다시 연결 '+tn.restarts+'번':'');
  return (x.secretSet&&x.clientKey?'✓ 키 저장됨 ('+(x.keyKind==='test'?'테스트 키':'실결제 키')+')':'✗ 키 없음')+' · 외부 연결: '+esc(t)+(x.ready?' · <b>결제 가능</b>':x.why?' · <b>'+esc(x.why)+'</b>':'')+(x.keyKind==='live'?'<br><b>⚠ 실결제 키입니다 — 손님 카드에서 실제로 돈이 나갑니다.</b>'+(x.tunnel!=='manual'?' 지금은 서버를 다시 켜면 바뀌는 임시 주소를 쓰고 있어, 결제 중에 서버가 꺼지면 결제가 어긋날 수 있어요.':''):'')}
 async function loadPaySetup(){if(!window.TOD_API||S.paySetupBusy)return;S.paySetupBusy=true;S.paySetupAt=Date.now();try{S.paySetup=await window.TOD_API('/api/pay/setup')}catch(e){S.paySetup=null}finally{S.paySetupBusy=false}
  const el=$('#payStat');if(el)el.innerHTML=S.paySetup?payStatText():'상태를 불러오지 못했습니다 (관리 PIN 확인)';if(S.mctx&&S.mctx.type==='tossset')tossStatus()}
@@ -982,9 +983,9 @@ async function qrPayStart(){
  let r;try{r=await window.TOD_API('/api/pay/start',{tabletId:S.dev,items})}catch(e){S.paying=false;reviewModal();toast(e.message||'결제를 시작하지 못했습니다','bad');return}
  S.paying=false;qrPayModal(r)}
 function qrPayModal(r){
- S.mctx={type:'qrpay',id:r.id,lock:true};S.qrExp=r.expiresAt;const prov=r.provider||payCfgC().mode,test=prov==='test',toss=prov==='toss';
+ S.mctx={type:'qrpay',id:r.id,lock:true};S.qrExp=r.expiresAt;S.qrUrl=r.payUrl||'';const prov=r.provider||payCfgC().mode,test=prov==='test',toss=prov==='toss';
  openModal(`<h2>휴대폰으로 QR을 찍어 결제해 주세요</h2>
- <div class="qrbox"><img src="/pay/${esc(r.id)}/qr.svg" alt="결제 QR 코드"><div class="qrinfo"><div class="bigsum"><span>결제 금액</span><span>${won(r.total)}</span></div>
+ <div class="qrbox"><img id="qrimg" src="/pay/${esc(r.id)}/qr.svg" alt="결제 QR 코드"><div class="qrinfo"><div class="bigsum"><span>결제 금액</span><span>${won(r.total)}</span></div>
  <ol class="qrsteps"><li>휴대폰 <b>카메라</b>로 왼쪽 QR을 찍어요</li><li>열린 화면에서 <b>결제</b>를 눌러요</li><li>결제가 끝나면 주문이 <b>자동으로</b> 들어가요</li></ol>
  <div class="qrleft" id="qrleft"></div><div class="notice" id="qrstage" hidden></div>${test?'<div class="notice">테스트 결제 중입니다. 실제로 돈이 나가지 않습니다. 휴대폰이 매장 와이파이에 연결돼 있어야 열려요.</div>':''}${toss?'<div class="notice">와이파이가 아니어도(휴대폰 데이터) 열립니다.</div>':''}</div></div>
  <div class="mfoot"><button class="btn ghost" data-act="qrcancel">결제 취소</button>${test?'<button class="btn ghost" data-act="qrtest">이 태블릿에서 테스트 결제</button>':''}</div>`,'big');
@@ -992,6 +993,7 @@ function qrPayModal(r){
  if(S.qrSub){try{S.qrSub()}catch(e){}}
  S.qrSub=S.db.doc('payments/'+r.id).onSnapshot(d=>{const x=d&&d.exists?d.data():null;if(!x||!S.mctx||S.mctx.id!==r.id)return;
   if(x.expiresAt)S.qrExp=x.expiresAt;
+  if(x.payUrl&&S.qrUrl&&x.payUrl!==S.qrUrl){S.qrUrl=x.payUrl;const im=$('#qrimg');if(im)im.src='/pay/'+encodeURIComponent(r.id)+'/qr.svg?v='+Date.now();toast('결제 주소가 바뀌었습니다. QR을 다시 찍어 주세요');try{say('결제 큐알이 바뀌었습니다. 다시 찍어 주세요')}catch(e){}}
   const sg=$('#qrstage');if(sg){const busy=x.status==='confirming'||x.status==='check';const m=busy?'결제를 확인하는 중입니다… 잠시만 기다려 주세요':x.lastError&&x.lastError.message?'⚠ '+x.lastError.message:x.stage==='paying'?'휴대폰에서 결제하는 중이에요…':x.stage==='opened'?'휴대폰에서 결제 화면이 열렸어요':'';sg.hidden=!m;sg.textContent=m;sg.classList.toggle('bad',!!(x.lastError&&x.lastError.message&&!busy))}
   if(x.status==='paid'){qrStop();S.cart=[];renderCart();S.mctx={type:'done'};openModal(`<h2>결제가 완료됐습니다</h2><div class="notice">주문이 매장으로 들어갔습니다. 확인되면 화면과 소리로 알려 드릴게요.</div><div class="mfoot"><button class="cta" data-act="close">확인</button></div>`,'big');setTimeout(()=>{if(S.mctx&&S.mctx.type==='done')closeModal()},6000)}
   else if(x.status==='expired'){qrStop();S.mctx=null;closeModal();toast('결제 시간이 지났습니다. 다시 결제해 주세요','bad')}

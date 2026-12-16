@@ -2616,7 +2616,7 @@ function tossReady() {
   const c = tossConf();
   if (!c.clientKey || !c.secretKey) return '토스페이먼츠 키가 아직 없습니다. 설정 → QR 결제 → 토스 설정에서 키를 넣어 주세요';
   if (!keyKind(c.secretKey)) return '시크릿 키 형식이 올바르지 않습니다. 설정 → QR 결제 → 토스 설정에서 키를 다시 넣어 주세요';
-  if (!publicBase()) return tossConf().tunnel === 'manual' ? '외부 주소가 비어 있습니다. 설정 → QR 결제 → 토스 설정을 확인해 주세요' : '외부 연결(터널)이 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요';
+  if (!publicBase()) return tossConf().tunnel === 'manual' ? '외부 주소가 비어 있습니다. 설정 → QR 결제 → 토스 설정을 확인해 주세요' : 'QR 결제 외부 연결을 맞추는 중입니다. 1~2분 뒤 다시 시도해 주세요 (계속 안 되면 직원에게 말씀해 주세요)';
   return '';
 }
 function priceItems(items) {
@@ -2880,7 +2880,71 @@ function pubListen() {
 
 /* ---- Cloudflare 빠른 터널: 결제 전용 포트를 https://….trycloudflare.com 주소로 바깥에 연결 ---- */
 const { spawn } = require('child_process');
-const tun = { proc: null, url: '', ready: false, state: 'off', err: '', fails: 0, timer: null, busy: false, lines: [] };
+const tun = { proc: null, url: '', ready: false, state: 'off', err: '', fails: 0, timer: null, busy: false, lines: [], wtimer: null, bad: 0, startedAt: 0, lastOk: 0, checkedAt: 0, restarts: 0 };
+const TUN_CHECK_MS = Number(process.env.TOD_TUN_CHECK_MS) || 60000, TUN_FIRST_MS = Number(process.env.TOD_TUN_FIRST_MS) || 120000;
+/* 외부 주소 점검: 서버가 자기 trycloudflare 주소로 바깥에서 들어와 보고, 안 열리면 터널을 새로 띄움 (v1.9.12)
+   DNS는 1.1.1.1/8.8.8.8에 직접 물어봄 — 윈도우가 '없는 주소'를 몇 분씩 기억해 점검이 계속 실패하는 일을 막기 위해 */
+const dnsMod = require('dns'), httpsMod = require('https');
+const extRes = new dnsMod.Resolver({ timeout: 4000, tries: 2 }); try { extRes.setServers(['1.1.1.1', '8.8.8.8']); } catch (e) { }
+function extLookup(host, opts, cb) {
+  if (typeof opts === 'function') { cb = opts; opts = {}; }
+  extRes.resolve4(host, (err, a) => {
+    if (!err && a && a.length) return opts && opts.all ? cb(null, a.map(x => ({ address: x, family: 4 }))) : cb(null, a[0], 4);
+    dnsMod.lookup(host, opts, cb); // 바깥 DNS가 모르거나 못 물어보는 네트워크면 컴퓨터 기본 DNS로 한 번 더
+  });
+}
+function tunProbe(base) {
+  return new Promise(resolve => {
+    const tok = crypto.randomBytes(6).toString('hex'); let done = false; const fin = r => { if (!done) { done = true; resolve(r); } };
+    let u; try { u = new URL(base + '/pay/health?t=' + tok); } catch (e) { return fin({ ok: false, why: '주소 형식 오류' }); }
+    const rq = httpsMod.get(u, { lookup: extLookup, timeout: 12000, headers: { 'Cache-Control': 'no-store' } }, res => {
+      let body = ''; res.setEncoding('utf8');
+      res.on('data', c => { if (body.length < 300) body += c; });
+      res.on('end', () => fin(body.includes(tok) ? { ok: true } : { ok: false, why: 'HTTP ' + res.statusCode }));
+      res.on('error', e => fin({ ok: false, why: e.code || e.message }));
+    });
+    rq.on('timeout', () => rq.destroy(new Error('시간 초과')));
+    rq.on('error', e => fin({ ok: false, why: e.code === 'ENOTFOUND' || e.code === 'ENODATA' ? '주소를 찾을 수 없음(DNS)' : (e.code || e.message) }));
+  });
+}
+function tunWatch(pr, ms) { clearTimeout(tun.wtimer); tun.wtimer = setTimeout(() => { tun.wtimer = null; tunCheck(pr).catch(e => log('외부 주소 점검 오류:', e.message)); }, ms); }
+async function tunCheck(pr) {
+  if (tun.proc !== pr) return;
+  if (!tun.url) { // 터널 프로그램이 주소를 끝내 못 받는 경우
+    if (Date.now() - tun.startedAt < TUN_FIRST_MS) return tunWatch(pr, 5000);
+    tun.err = '터널이 2분 안에 외부 주소를 받지 못했습니다'; log(tun.err + ' → 다시 연결'); tun.restarts++;
+    try { pr.kill(); } catch (e) { } return;
+  }
+  const url = tun.url, r = await tunProbe(url);
+  if (tun.proc !== pr || tun.url !== url) return;
+  tun.checkedAt = Date.now();
+  if (r.ok) {
+    if (tun.bad && tun.ready) log('외부 주소 점검 다시 정상');
+    tun.bad = 0; tun.lastOk = Date.now();
+    if (!tun.ready) { tun.ready = true; tun.state = 'ready'; tun.fails = 0; tun.err = ''; log('외부 연결 준비 완료 (바깥에서 열리는 것 확인):', url); payRebase(url); }
+    return tunWatch(pr, TUN_CHECK_MS);
+  }
+  tun.bad++;
+  if (!tun.ready) {
+    if (Date.now() - tun.startedAt < TUN_FIRST_MS) return tunWatch(pr, 5000);
+    tun.err = '새 외부 주소가 2분 안에 바깥에서 열리지 않았습니다 (' + r.why + ')'; log(tun.err + ' → 다시 연결'); tun.restarts++;
+    try { pr.kill(); } catch (e) { } return;
+  }
+  log('외부 주소 점검 실패 (' + tun.bad + '/3):', r.why, url);
+  if (tun.bad < 3) return tunWatch(pr, 10000);
+  tun.ready = false; tun.state = 'error'; tun.restarts++;
+  tun.err = '외부 주소가 응답하지 않아 새 주소로 다시 연결합니다 (' + r.why + ')'; log(tun.err);
+  try { pr.kill(); } catch (e) { }
+}
+/* 새 주소가 생기면 아직 결제 전인 QR 결제의 주소도 새 주소로 바꿈 (태블릿 QR이 자동으로 다시 그려짐) */
+function payRebase(base) {
+  const now = Date.now(), ops = [];
+  for (const [k, v] of store) {
+    const d = v && v.data; if (!k.startsWith('payments/') || !d || d.provider !== 'toss' || d.status !== 'pending' || now > d.expiresAt) continue;
+    const nu = base + '/pay/' + k.slice(9); if (d.payUrl !== nu) ops.push({ op: 'update', path: k, data: { payUrl: nu } });
+  }
+  if (ops.length) { try { sysWrite(ops.slice(0, 50)); log('결제 대기 중인 QR ' + ops.length + '건을 새 주소로 바꿨습니다'); } catch (e) { } }
+}
 const BIN = path.join(DATA, 'bin'), TUN_PID = path.join(DATA, 'tunnel.pid');
 const tunWanted = () => pubPort > 0 && payCfg().mode === 'toss' && tossConf().tunnel !== 'manual' && !process.env.TOD_NO_TUNNEL;
 function tunSync() {
@@ -2889,6 +2953,7 @@ function tunSync() {
 }
 function tunStop() {
   if (tun.timer) { clearTimeout(tun.timer); tun.timer = null; }
+  clearTimeout(tun.wtimer); tun.wtimer = null; tun.bad = 0;
   if (tun.proc) { try { tun.proc.kill(); } catch (e) { } }
   tun.proc = null; tun.url = ''; tun.ready = false; tun.state = 'off'; tun.fails = 0;
   try { fs.unlinkSync(TUN_PID); } catch (e) { }
@@ -2929,23 +2994,25 @@ async function tunStart() {
   catch (e) { tun.busy = false; tun.state = 'error'; tun.err = e.message; log('외부 연결 준비 실패:', e.message); return tunRetry(); }
   tun.busy = false;
   if (!tunWanted()) { tun.state = 'off'; return; }
-  tun.state = 'starting'; tun.lines = [];
+  tun.state = 'starting'; tun.lines = []; tun.bad = 0; tun.startedAt = Date.now();
   const pr = spawn(bin, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + pubPort], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   tun.proc = pr;
   try { fs.writeFileSync(TUN_PID, String(pr.pid || '')); } catch (e) { }
+  tunWatch(pr, 5000);
   const onOut = c => {
     for (const line of String(c).split(/\r?\n/)) {
       if (!line.trim()) continue;
       tun.lines.push(line.slice(0, 300)); if (tun.lines.length > 30) tun.lines.shift();
       const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(line);
-      if (m && !tun.url) { tun.url = m[0]; log('외부 연결 주소:', tun.url); setTimeout(() => { if (tun.proc === pr && tun.url && !tun.ready) { tun.ready = true; tun.state = 'ready'; } }, 20000); }
-      if (tun.url && !tun.ready && /Registered tunnel connection|Connection [0-9a-f-]+ registered/i.test(line)) { tun.ready = true; tun.state = 'ready'; tun.fails = 0; log('외부 연결 준비 완료'); }
+      if (m && !tun.url) { tun.url = m[0]; tun.state = 'checking'; log('외부 연결 주소:', tun.url, '(바깥에서 열리는지 확인 중)'); tunWatch(pr, 6000); }
+      if (tun.url && !tun.ready && /Registered tunnel connection|Connection [0-9a-f-]+ registered/i.test(line)) { log('터널 연결 등록됨'); tunWatch(pr, 2500); }
     }
   };
   pr.stdout.on('data', onOut); pr.stderr.on('data', onOut);
   pr.on('error', e => { tun.err = e.message; });
   pr.on('exit', code => {
     if (tun.proc !== pr) return;
+    clearTimeout(tun.wtimer); tun.wtimer = null;
     tun.proc = null; tun.ready = false; tun.url = '';
     try { fs.unlinkSync(TUN_PID); } catch (e) { }
     if (!tunWanted()) { tun.state = 'off'; return; }
@@ -2966,7 +3033,7 @@ function paySetupInfo() {
   return {
     clientKey: c.clientKey || '', secretSet: !!c.secretKey, secretHint: keyHint(c.secretKey), keyKind: keyKind(c.secretKey),
     tunnel: c.tunnel === 'manual' ? 'manual' : 'cloudflare', publicUrl: c.tunnel === 'manual' ? normBase(c.publicUrl) : '',
-    tun: { state: tun.state, url: tun.url, ready: tun.ready, err: tun.err },
+    tun: { state: tun.state, url: tun.url, ready: tun.ready, err: tun.err, lastOk: tun.lastOk, checkedAt: tun.checkedAt, bad: tun.bad, restarts: tun.restarts }, now: Date.now(),
     base: publicBase(), pubPort, ready: !tossReady(), why: tossReady(), mode: payCfg().mode
   };
 }
@@ -3013,12 +3080,10 @@ async function payVerify() {
   const base = publicBase();
   if (!base) out.pub = { ok: false, msg: tossReady() || '외부 주소가 없습니다' };
   else {
-    const tok = crypto.randomBytes(6).toString('hex');
-    try {
-      const r = await fetch(base + '/pay/health?t=' + tok, { signal: AbortSignal.timeout(15000), cache: 'no-store' });
-      const t = await r.text();
-      out.pub = t.includes(tok) ? { ok: true, msg: '외부에서 결제 화면이 열립니다: ' + base } : { ok: false, msg: '외부 주소가 이 서버로 연결되지 않습니다 (HTTP ' + r.status + ')' };
-    } catch (e) { out.pub = { ok: false, msg: '외부 주소에 연결하지 못했습니다: ' + (e.cause && e.cause.code || e.message) }; }
+    const r = await tunProbe(base);
+    out.pub = r.ok ? { ok: true, msg: '외부에서 결제 화면이 열립니다: ' + base } : { ok: false, msg: '외부 주소에 연결하지 못했습니다: ' + r.why + (tossConf().tunnel === 'manual' ? '' : ' — 자동으로 다시 확인하고, 계속 안 되면 새 주소로 다시 연결합니다') };
+    if (r.ok && tun.url === base) { tun.lastOk = tun.checkedAt = Date.now(); tun.bad = 0; }
+    if (!r.ok && tun.proc && tun.url === base) tunWatch(tun.proc, 1000);
   }
   return out;
 }
