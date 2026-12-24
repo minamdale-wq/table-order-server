@@ -132,6 +132,11 @@ html.cx body{background:#14130f}
 .cx .mcard .plus{position:absolute;right:.7em;bottom:.65em;width:1.9em;height:1.9em;border-radius:50%;border:1.6px solid var(--gold);color:#9a7746;display:grid;place-items:center;background:#fffdf8}
 .cx .mcard .plus svg{width:1.1em;height:1.1em}
 .cx .mcard .mo{background:#fffdf8e6;color:#5a4a33;border:1px solid var(--gold2);border-radius:999px;padding:.1em .6em}
+.cx .callbar{position:relative;z-index:2;flex:none;display:flex;justify-content:center;height:var(--callb,74px);min-height:0;margin:0 1.1em calc(var(--callh,88px) - var(--callb,74px));padding:0 1em;border:0;border-radius:20px;font-size:1.5em;font-weight:800}
+html.cx .cust .hbtn.call.callbar:not(.on){background:linear-gradient(180deg,#f0983a,#dd7a17);color:#fff;box-shadow:0 8px 16px -8px #b85f0c}
+.cx .callbar svg{width:1.45em;height:1.45em;margin-right:.15em}.cx .callbar small{font-size:.6em;font-weight:600;margin-left:.5em}
+.cx .cpanel .cnote{bottom:calc(1.2em + var(--callh,0px))}
+html.xm.cx .cust .cpanel{background-position:left 12px bottom calc(6px + var(--callh,0px)),right 8px bottom calc(4px + var(--callh,0px)),left bottom var(--callh,0px),0 0}
 .cx .cart{grid-column:2;grid-row:1/3;align-self:stretch;margin:.9em 0 .4em;border:1px solid #eadfcd;border-radius:22px;background:#fffdf9;box-shadow:0 14px 30px -14px #5a3d1a40;overflow:hidden}
 .cx .carth{padding:1em 1.2em;border-bottom:1px solid var(--line);margin:0 .4em}
 .cx .carth svg{width:1.6em;height:1.6em;color:#4a3f30}
@@ -515,6 +520,7 @@ const ICON={
  leaf:SV('<path d="M20 4C10 4 4 9 4 16c0 1.5.3 2.8.8 4C14 20 20 14 20 4Z"/><path d="M4.8 20C8 15 12 11 17 8"/><path d="M10 12.5 9.6 9M13 10.5l3 .2"/>'),
  dot:SV('<circle cx="12" cy="12" r="4"/>'),
  plus:SV('<path d="M12 6v12M6 12h12"/>'),
+ bell2:SV('<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>'),
  person:SV('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
  list:SV('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6" fill="currentColor"/><circle cx="4.5" cy="12" r=".6" fill="currentColor"/><circle cx="4.5" cy="18" r=".6" fill="currentColor"/>'),
  basket:SV('<path d="M3 10h18l-2 10H5Z"/><path d="M8 10l4-6 4 6"/><path d="M9.5 14v3M14.5 14v3"/>'),
@@ -673,7 +679,6 @@ function custSay(txt){try{
  if(window.TOD_API){const a=new Audio('/api/tts?t='+encodeURIComponent(txt));a.play().catch(()=>{})}}catch(e){}}
 function custNoteUI(){const el=$('#cnote');if(!el)return;const rows=[];const f=S.cflash&&S.cflash.until>Date.now()?S.cflash:null;
  if(f)rows.push(`<div class="cn ok"><i>✓</i><span>${esc(f.txt)}</span></div>`);
- if((S.myCalls||[]).length&&!(f&&f.k==='call'))rows.push('<div class="cn wait"><i class="spin"></i><span>직원 호출 요청 진행 중 · 매장에서 확인하고 있어요</span></div>');
  if((S.orders||[]).some(o=>o.status==='new')&&!(f&&f.k==='order'))rows.push('<div class="cn wait"><i class="spin"></i><span>주문 수락 대기 중 · 매장에서 주문을 확인하고 있어요</span></div>');
  el.innerHTML=rows.join('');el.hidden=!rows.length}
 /* ---- 주문받는 쪽: 수락할 때까지 반복 알림 ---- */
@@ -894,8 +899,8 @@ function vPlay(off){off=Number(off)>0?Number(off):0;const v=$('#vid'),yw=$('#ytw
  .catch(()=>{S.ytDown=NOW();vMsg('유튜브에 연결할 수 없습니다 (태블릿 인터넷 확인)');S.vRetry=setTimeout(()=>{if((S.vlist||[]).length>1)vNext();else vPlay()},l.length>1?3000:30000)})}
 function customerShell(){
  document.documentElement.classList.add('cx');
- app.innerHTML=`<div class="cust"><div class="cpanel" id="cpanel">${LEAF_TL}${LEAF_R}<header class="chead"><div class="cleft"><span id="cstore"></span><i class="csep"></i><span class="ctitle" id="ctitle"></span><span id="ctest"></span></div><button class="logo" data-act="logo" aria-label="매장 메뉴">${ICON.emblem}<span class="lname" id="lname"></span><span class="lorn"><i></i><b></b><i></i></span></button><div class="cright"><span id="conn" class="conn"></span><button class="hbtn call" data-act="call" id="callBtn">${ICON.person}<span>직원 호출</span></button><button class="hbtn" data-act="myorders">${ICON.list}<span>주문 내역</span></button></div></header>
- <div class="cbody"><nav class="cats" id="ccats" aria-label="메뉴 분류"></nav><section class="grid" id="cgrid"></section><aside class="cart" id="ccart"></aside></div><div class="cnote" id="cnote" hidden></div></div>
+ app.innerHTML=`<div class="cust"><div class="cpanel" id="cpanel">${LEAF_TL}${LEAF_R}<header class="chead"><div class="cleft"><span id="cstore"></span><i class="csep"></i><span class="ctitle" id="ctitle"></span><span id="ctest"></span></div><button class="logo" data-act="logo" aria-label="매장 메뉴">${ICON.emblem}<span class="lname" id="lname"></span><span class="lorn"><i></i><b></b><i></i></span></button><div class="cright"><span id="conn" class="conn"></span><button class="hbtn" data-act="myorders">${ICON.list}<span>주문 내역</span></button></div></header>
+ <div class="cbody"><nav class="cats" id="ccats" aria-label="메뉴 분류"></nav><section class="grid" id="cgrid"></section><aside class="cart" id="ccart"></aside></div><button class="hbtn call callbar" data-act="call" id="callBtn"></button><div class="cnote" id="cnote" hidden></div></div>
  <div class="vid"><video id="vid" muted autoplay playsinline></video><div id="ytwrap" hidden><div id="yt"></div></div><div class="vempty" id="vempty">동영상이 등록되지 않았습니다</div><div class="volpop" id="volpop" hidden><button class="volm" data-act="volmute" id="volm" aria-label="소리 끄기/켜기"></button><input type="range" id="volr" min="0" max="100" step="5" aria-label="동영상 소리 크기"><b id="volv"></b></div><button class="volbtn" data-act="vol" id="volbtn" aria-label="동영상 소리 조절"></button></div></div><div class="closedov" id="closedov" hidden><div class="cbg" id="closedbg"></div><img id="closedimg" alt="영업 준비 중" hidden><div class="ctxt" id="closedtxt">영업 준비 중</div><button class="ctap" data-act="logo" aria-label="매장 메뉴"></button></div>`;
  const v=$('#vid');
  v.addEventListener('loadedmetadata',()=>applyVol());loadVol();volUI();
@@ -905,7 +910,8 @@ function customerShell(){
  customerParts();onlineUI();
 }
 /* 화면 높이를 직접 재서 주문 칸/동영상 칸을 픽셀로 나눈다 (태블릿 웹뷰마다 vh 계산이 달라서) */
-function custLayout(){document.documentElement.dataset.cols=String(Number(S.config.gridCols)||3);const H=window.innerHeight||document.documentElement.clientHeight||800;const v=Math.round(H*(Number(S.config.videoPct)||40)/100);const r=document.documentElement.style;
+function custLayout(){document.documentElement.dataset.cols=String(Number(S.config.gridCols)||3);const H=window.innerHeight||document.documentElement.clientHeight||800;const cb=Math.max(56,Math.min(120,Math.round(H*.058))),cg=Math.max(10,Math.round(H*.011));/* 직원 호출 가로 버튼: 높이만큼 동영상 칸에서 뺌(메뉴판 크기는 그대로) */
+ const v=Math.max(Math.round(H*.1),Math.round(H*(Number(S.config.videoPct)||40)/100)-cb-cg);const r=document.documentElement.style;r.setProperty('--callb',cb+'px');r.setProperty('--callh',(cb+cg)+'px');
  r.setProperty('--H',H+'px');r.setProperty('--vidh',v+'px');r.setProperty('--vov',Math.round((H-v)*.1)+'px')}
 window.addEventListener('resize',()=>{if(document.documentElement.classList.contains('cx'))custLayout()});
 function customerParts(){
@@ -1414,7 +1420,7 @@ async function act(a,d,b){const c=S.mctx;
  }}
 function callModal(){const c=S.mctx;const rs=S.config.callReasons||[];
  openModal(`<h2>직원을 부를까요?</h2>${rs.length?`<fieldset><legend>무엇이 필요하세요? <small class="fine">(선택)</small></legend><div class="chips">${rs.map(r=>`<button class="chip${c.reason===r?' on':''}" data-act="callpick" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div></fieldset>`:''}<div class="mfoot"><button class="btn ghost" data-act="close">닫기</button><button class="cta" data-act="callgo">직원 부르기</button></div>`,'big')}
-function callUI(){const b=$('#callBtn');if(!b)return;const on=(S.myCalls||[]).length>0;b.classList.toggle('on',on);b.innerHTML=ICON.person+'<span>'+(on?'호출 중…':'직원 호출')+'</span>'}
+function callUI(){const b=$('#callBtn');if(!b)return;const on=(S.myCalls||[]).length>0;b.classList.toggle('on',on);b.innerHTML=ICON.bell2+'<span>'+(on?'호출 중…':'직원 호출')+'</span><small>'+(on?'매장에서 확인하고 있어요':'필요하시면 눌러 주세요')+'</small>'}
 function renderCalls(){const el=$('#kcalls');if(!el)return;const cs=(S.calls||[]);el.hidden=!cs.length;
  el.innerHTML=cs.map(x=>`<div class="callrow"><b>${esc(x.place||x.tabletName||x.tabletId)}</b><span>직원 호출${x.reason?' · '+esc(x.reason):''}${x.test?' (테스트)':''}</span><time>${hm(x.at)} · ${Math.max(0,Math.floor((NOW()-(x.at||0))/60000))}분 전</time><button class="btn sm" data-act="calldone" data-id="${esc(x.id)}">수락</button></div>`).join('')}
 setInterval(()=>{if(S.role==='counter')renderCalls()},30000);
