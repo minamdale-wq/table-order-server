@@ -3096,7 +3096,7 @@ function vList() {
   const c = (store.get('config/main') || {}).data || {};
   const a = Array.isArray(c.videos) ? c.videos : (c.videoId ? [{ id: c.videoId }] : []);
   const ks = [], ins = []; for (const v of a) { const k = v && (v.yt || v.id); if (typeof k === 'string' && VKEY.test(k) && !ks.includes(k)) { ks.push(k); if (v.ins === true && c.insOn !== false) ins.push(k); } }
-  return { ks, ins, random: c.videoOrder === 'random', insRandom: c.insOrder === 'random' };
+  return { ks, ins, random: c.videoOrder === 'random', insRandom: c.insOrder === 'random', every: Math.max(1, Math.min(50, Math.floor(Number(c.insEvery)) || 1)) };
 }
 const vErrs = new Set();
 function vShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -3107,22 +3107,24 @@ function vPickIn(cur, bag0, ks, random) {
   return { k: bag[0], bag: bag.slice(1) };
 }
 /* 안내영상으로 표시한 영상(ins)은 설정의 '안내영상 사이에 넣기'(insOn)가 켜져 있으면 다른 영상이 한 편 끝날 때마다 하나씩 반드시 끼워 넣는다: 뮤비 → 안내 → 뮤비 → 안내 …
-   lm = 마지막으로 튼 보통 영상, li = 마지막으로 튼 끼워 넣는 영상. 보통 영상은 재생 순서(videoOrder), 안내영상은 안내영상 순서(insOrder)를 따로 따른다. ibag = 안내영상 무작위 한 바퀴에서 남은 것. */
-function vPick(st, { ks, ins, random, insRandom }) {
+   lm = 마지막으로 튼 보통 영상, li = 마지막으로 튼 끼워 넣는 영상. 보통 영상은 재생 순서(videoOrder), 안내영상은 안내영상 순서(insOrder)를 따로 따른다. ibag = 안내영상 무작위 한 바퀴에서 남은 것.
+   every = 보통 영상 몇 편마다 안내영상을 한 번 넣을지(insEvery, 기본 1), mc = 마지막 안내영상 뒤로 튼 보통 영상 수(지금 나오는 것 포함). */
+function vPick(st, { ks, ins, random, insRandom, every }) {
   st = st || {};
   if (!ks.length) return { k: '', bag: [] };
   const main = ks.filter(k => !ins.includes(k));
   if (!ins.length || !main.length) return vPickIn(st.k, st.bag, ks, random);
   const was = ks.includes(st.k), lm = was && main.includes(st.k) ? st.k : (st.lm || ''), li = was && ins.includes(st.k) ? st.k : (st.li || '');
-  if (was && main.includes(st.k)) { const g = vPickIn(li, st.ibag, ins, insRandom); return { k: g.k, bag: st.bag || [], ibag: g.bag, lm, li: g.k }; }
-  const p = vPickIn(lm, st.bag, main, random); return { k: p.k, bag: p.bag, ibag: st.ibag || [], lm: p.k, li };
+  const mc = was && ins.includes(st.k) ? 0 : was ? Math.max(1, Number(st.mc) || 0) : Number(st.mc) || 0;
+  if (was && main.includes(st.k) && mc >= (every || 1)) { const g = vPickIn(li, st.ibag, ins, insRandom); return { k: g.k, bag: st.bag || [], ibag: g.bag, lm, li: g.k, mc: 0 }; }
+  const p = vPickIn(lm, st.bag, main, random); return { k: p.k, bag: p.bag, ibag: st.ibag || [], lm: p.k, li, mc: mc + 1 };
 }
 const vGet = () => { const d = store.get('vplay/now'); return d ? d.data : null; };
 function vSet(st) { vErrs.clear(); sysWrite([{ op: 'set', path: 'vplay/now', data: st }]); return st; }
 function vState() {
   const L = vList(), ks = L.ks; let st = vGet();
   if (!ks.length) { if (st && st.k) st = vSet({ k: '', n: (st.n || 0) + 1, t: Date.now(), bag: [] }); return st; }
-  if (!st || !st.k || !ks.includes(st.k)) { const p = vPick({ k: '', bag: [], ibag: st && st.ibag, lm: st && st.lm, li: st && st.li }, L); st = vSet({ ...p, n: ((st && st.n) || 0) + 1, t: Date.now() }); }
+  if (!st || !st.k || !ks.includes(st.k)) { const p = vPick({ k: '', bag: [], ibag: st && st.ibag, lm: st && st.lm, li: st && st.li, mc: st && st.mc }, L); st = vSet({ ...p, n: ((st && st.n) || 0) + 1, t: Date.now() }); }
   return st;
 }
 function customersOnline() { let c = 0; for (const d of devsOnline()) { const t = store.get('tablets/' + d); if (t && t.data && t.data.role !== 'counter') c++; } return c; }
