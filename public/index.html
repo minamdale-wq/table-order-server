@@ -264,7 +264,7 @@ button.opsw.armed{background:#c0392b;border-color:#c0392b;color:#fff;font-weight
 .ticket.st-done{opacity:1!important;border-top-color:#2d8a57!important;background:linear-gradient(180deg,#eef7f0,#f8fcf9 50%)!important;color:#4d5a50}
 .ticket.st-done header b::after{content:' ✓ 완료';font-size:12px;font-weight:800;color:#fff;background:#2d8a57;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 .setpair{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:1000px){.setpair{grid-template-columns:minmax(0,1fr)}}
-.btn.vinson{background:#d9691a!important;border-color:#d9691a!important;color:#fff!important}.tag.vins{background:#d9691a;color:#fff}.vmix{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.6}.vover{color:var(--bad);font-size:14px}.vmix .vinst{color:#b4530f}.vlbox .btn{white-space:nowrap;padding-left:10px;padding-right:10px}.vlbox{max-height:296px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fffdf9}.vlbox li{height:57px;box-sizing:border-box;padding:0;align-items:center;gap:8px}.review.vlbox li{grid-template-columns:minmax(0,1fr) auto 98px auto;align-items:center;gap:8px;padding:0}.vlbox li:last-child{border-bottom:0}.vlbox li>span:first-child{min-width:0;display:grid;gap:2px}.vlbox li b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li .catrow{flex-wrap:nowrap}
+.btn.vinson{background:#d9691a!important;border-color:#d9691a!important;color:#fff!important}.tag.vins{background:#d9691a;color:#fff}.vmix{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.6}.insbox{display:grid;gap:10px;justify-items:start;border:1.5px solid #e9b98f;border-radius:14px;padding:13px 14px;background:#fff8f0}.insbox>.form,.insbox>.vmix{width:100%;box-sizing:border-box}.insbox .inst{font-size:16px}.vover{color:var(--bad);font-size:14px}.vmix .vinst{color:#b4530f}.vlbox .btn{white-space:nowrap;padding-left:10px;padding-right:10px}.vlbox{max-height:296px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fffdf9}.vlbox li{height:57px;box-sizing:border-box;padding:0;align-items:center;gap:8px}.review.vlbox li{grid-template-columns:minmax(0,1fr) auto 108px auto;align-items:center;gap:8px;padding:0}.vlbox li:last-child{border-bottom:0}.vlbox li>span:first-child{min-width:0;display:grid;gap:2px}.vlbox li b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li .catrow{flex-wrap:nowrap}
 .panel.slpanel{grid-column:auto}.slpanel .vgrid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.slmeta .vchk{white-space:nowrap}.slpanel .sldate{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.slpanel .sldate input{width:11em!important;min-width:0;flex:none;min-height:36px}
 .slnow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.slnow img{width:220px;max-width:100%;aspect-ratio:4/3;object-fit:contain;background:#0d1a14;border-radius:10px}
 .sllist{display:grid;gap:8px;max-height:calc(5*116px);overflow-y:auto}
@@ -362,6 +362,7 @@ main#kmain{padding:clamp(14px,2.4vw,32px) max(3vw,16px);max-width:1500px;margin:
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .kpi span{color:var(--mute);font-size:14px}.kpi b{display:block;font-size:clamp(22px,2.4vw,32px);white-space:nowrap}
+button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}button.kpi small{display:block;margin-top:3px;font-size:12px;color:var(--mute)}button.kpi.main small{color:#d8eadf}.kpi.due b{color:var(--bad)}.slr{cursor:pointer}.slr:hover td{background:#f6eee1}.slu{font:inherit;font-weight:800;color:var(--bad);background:none;border:0;padding:0;margin:0;min-height:0;line-height:inherit;vertical-align:baseline;text-decoration:underline;cursor:pointer}.sll{display:grid;gap:10px}.slo{border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:grid;gap:7px}.slo ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}.slo li{display:flex;justify-content:space-between;gap:10px}.slo li small{color:var(--mute)}.slh,.slf{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.slh .slw{margin-left:auto}.slf>b{margin-left:auto;font-size:18px}
 .kpi.main{background:var(--turf);color:#fff;border:0}.kpi.main span{color:#e1f0e6}
 table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -602,7 +603,7 @@ function closedUI(){const ov=$('#closedov');if(!ov)return;const shut=!isOpen();o
    im.onload=()=>{if(im.dataset.want!==src)return;im.hidden=false;tx.hidden=true;bg.style.backgroundImage='url("'+src+'")';setTimeout(()=>{im.style.opacity='1';bg.style.opacity='1'},30)};im.setAttribute('src',src)};
   if(!im.hidden&&im.getAttribute('src')){im.style.opacity='0';bg.style.opacity='0';setTimeout(show,700)}else show()}
  const l=slidesActive();if(l.length>1){try{const nx=new Image();nx.src=offUrl(slideAt(l,slSlot()+1))}catch(e){}}}
-/* '사이에 넣기' 영상(올린 파일)은 주문용 태블릿이 미리 받아 둠(합계 100MB까지) → 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옴 */
+/* 안내영상(올린 파일)은 주문용 태블릿이 미리 받아 둠(합계 100MB까지) → 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옴 */
 const INS_MAX=100*1048576,OFFV={m:{},z:{},bad:{},run:false};
 function insKeep(){let t=0;const a=[];for(const x of vids()){if(x.ins!==true||!okId(x.id))continue;const z=Number(x.size)||0;if(t+z>INS_MAX)continue;t+=z;a.push(x.id)}return a}
 async function offVid(){if(!window.TOD_API||OFFV.run)return;const want=new Set(insKeep().map(blob)),v=$('#vid'),now=v&&v.getAttribute('src');
@@ -681,7 +682,7 @@ async function menuExport(){if(!S.menu.length)return toast('내보낼 메뉴가 
  const vAll=vids(),yt=vAll.filter(v=>okYt(v.yt)).map(v=>({yt:v.yt,name:v.name||'',ins:v.ins===true||undefined})),vFiles=vAll.length-yt.length;
  const tabs=(S.tablets||[]).map(t=>({id:t.id,no:t.no,name:t.name,role:t.role,place:t.place||'',model:t.model||'',note:t.note||'',voiceName:t.voiceName||'',testMode:!!t.testMode}));
  const d={format:'table-order-menu',version:2,note:(c.storeName||'테이블 오더')+' 메뉴·설정 '+new Date().toLocaleString('ko-KR'),categories:c.categories||[],subcats:c.subcats||{},
-  config:{storeName:c.storeName||'',callReasons:c.callReasons||[],voice:c.voice||undefined,videoPct:c.videoPct||undefined,gridCols:c.gridCols||undefined,startVol:c.startVol!=null?c.startVol:undefined,closedSlides:slOut.length?slOut:undefined,closedInterval:c.closedInterval||undefined,closedOrder:c.closedOrder||undefined,videoOrder:c.videoOrder||undefined,printer:c.printer||undefined,closedImg,youtube:yt,videoFiles:vFiles},tablets:tabs,items};
+  config:{storeName:c.storeName||'',callReasons:c.callReasons||[],voice:c.voice||undefined,videoPct:c.videoPct||undefined,gridCols:c.gridCols||undefined,startVol:c.startVol!=null?c.startVol:undefined,closedSlides:slOut.length?slOut:undefined,closedInterval:c.closedInterval||undefined,closedOrder:c.closedOrder||undefined,videoOrder:c.videoOrder||undefined,insOn:c.insOn===false?false:undefined,insOrder:c.insOrder||undefined,printer:c.printer||undefined,closedImg,youtube:yt,videoFiles:vFiles},tablets:tabs,items};
  const day=new Date();const fn='메뉴-설정-'+day.getFullYear()+String(day.getMonth()+1).padStart(2,'0')+String(day.getDate()).padStart(2,'0')+'.json';
  try{await dlFile(fn,JSON.stringify(d));S.mctx=null;closeModal();toast(items.length+'개 메뉴와 설정을 내보냈습니다'+(miss?' (사진 '+miss+'개 못 가져옴)':'')+(vFiles?' · 동영상 파일 '+vFiles+'개는 파일에 들어가지 않으니 따로 올려 주세요':'')+'. 다른 서버의 메뉴 관리 → 가져오기로 넣으세요','ok')}
  catch(x){S.mctx=null;closeModal();toast(x&&x.code==='declined'?'저장을 취소했습니다':'파일을 내려받지 못했습니다'+(x&&x.code?' ('+x.code+')':''),'bad')}}
@@ -757,13 +758,17 @@ function moveTo(id,pos){const m=menuById(id);if(!m)return;const g=catOrder(m.cat
 const okYt=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
 function ytId(u){u=String(u||'').trim();if(okYt(u))return u;try{const x=new URL(u);const h=x.hostname.replace(/^www\.|^m\./,'');if(h==='youtu.be')return okYt(x.pathname.slice(1,12))?x.pathname.slice(1,12):null;if(h.endsWith('youtube.com')||h.endsWith('youtube-nocookie.com')){const v=x.searchParams.get('v');if(okYt(v))return v;const m=/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/.exec(x.pathname);if(m)return m[1]}}catch(e){}return null}
 const vids=()=>Array.isArray(S.config.videos)?S.config.videos.filter(v=>v&&(okId(v.id)||okYt(v.yt))):(okId(S.config.videoId)?[{id:S.config.videoId,name:S.config.videoName||'',size:S.config.videoSize||0}]:[]);
-/* 설정 화면 안내: '사이에 넣기' 영상이 있을 때 실제로 나오는 순서 */
-function vMixInfo(){const vs=vids().map((x,i)=>({n:i+1,ins:x.ins===true,name:x.name||x.yt||'영상'}));if(vs.length<2)return '';const g=vs.filter(x=>x.ins),m=vs.filter(x=>!x.ins);
- if(!g.length)return `<span class="fine">안내 영상처럼 중간중간 꼭 나와야 하는 영상은 '사이에 넣기'를 누르세요. 다른 영상이 한 편 끝날 때마다 반드시 나옵니다.</span>`;
- if(!m.length)return `<span class="fine">모든 영상이 '사이에 넣기'라서 그냥 이어서 재생합니다. 뮤직비디오 쪽은 '사이에 넣기'를 꺼 주세요.</span>`;
- const rnd=S.config.videoOrder==='random',out=[];for(let i=0;i<3;i++){out.push(rnd?'<b>무작위 영상</b>':`<b>${m[i%m.length].n}번</b>`);out.push(`<b class="vinst">${g[i%g.length].n}번(사이)</b>`)}
- const up=vids().filter(x=>x.ins===true&&okId(x.id)),kp=insKeep(),no=up.length-kp.length;
- return `<div class="vmix">나오는 순서: ${out.join(' → ')} → …</div>${up.length?`<span class="fine">올린 '사이' 영상은 주문용 태블릿이 미리 받아 두어서, 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옵니다 (합계 100MB까지, 지금 ${MB(up.reduce((a,x)=>a+(x.size||0),0))}).</span>${no?`<b class="vover">용량이 넘어 저장하지 못하는 영상 ${no}개는 서버가 꺼지면 나오지 않습니다. 영상 용량을 줄여 주세요.</b>`:''}`:''}`}
+/* 안내영상: 설정의 '안내영상 사이에 넣기' 스위치(insOn, 기본 켜짐)와 안내영상 순서(insOrder). 실제로 나오는 순서를 함께 보여 줌 */
+const insOn=()=>S.config.insOn!==false;
+function insPanel(){const vs=vids().map((x,i)=>({n:i+1,ins:x.ins===true})),g=vs.filter(x=>x.ins),m=vs.filter(x=>!x.ins),on=insOn(),rnd=S.config.videoOrder==='random',gr=S.config.insOrder==='random';let t='';
+ if(!g.length)t=`<span class="fine">아직 안내영상이 없습니다. 위 목록에서 안내영상 줄의 <b>'안내영상으로'</b>를 눌러 주세요.</span>`;
+ else if(!on)t=`<span class="fine">꺼져 있어서 안내영상도 다른 영상과 똑같이 '재생 순서'대로 나옵니다.</span>`;
+ else if(!m.length)t=`<span class="fine">모든 영상이 안내영상이라 그냥 이어서 재생합니다. 뮤직비디오 쪽은 '✓ 안내영상'을 눌러 꺼 주세요.</span>`;
+ else{const out=[];for(let i=0;i<3;i++){out.push(rnd&&m.length>1?'<b>무작위 영상</b>':`<b>${m[i%m.length].n}번</b>`);out.push(gr&&g.length>1?'<b class="vinst">무작위 안내</b>':`<b class="vinst">${g[i%g.length].n}번(안내)</b>`)}t=`<div class="vmix">나오는 순서: ${out.join(' → ')} → …</div>`}
+ const up=vids().filter(x=>x.ins===true&&okId(x.id)),no=up.length-insKeep().length;
+ return `<div class="insbox"><b class="inst">안내영상 <span class="fine">${g.length}개</span></b><button class="opsw paysw ${on?'is-open':'is-closed'}" data-act="instoggle" aria-pressed="${on}"><span class="seg so">${on?'● ':''}사이마다 무조건 넣기</span><span class="seg sc">${on?'':'● '}일반 영상처럼</span></button>
+ <label class="form"><span>안내영상 순서 (여러 개일 때)</span><select id="insOrd"${on?'':' disabled'}><option value="seq"${gr?'':' selected'}>순서대로 (위 목록 순서)</option><option value="random"${gr?' selected':''}>무작위</option></select></label>${t}
+ ${up.length?`<span class="fine">올린 안내영상은 주문용 태블릿이 미리 받아 두어서, 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옵니다 (합계 100MB까지, 지금 ${MB(up.reduce((a,x)=>a+(x.size||0),0))}).</span>${no?`<b class="vover">용량이 넘어 저장하지 못하는 안내영상 ${no}개는 서버가 꺼지면 나오지 않습니다. 영상 용량을 줄여 주세요.</b>`:''}`:''}</div>`}
 const saveVids=list=>saveConfig({videos:list,videoId:undefined,videoName:undefined,videoSize:undefined});
 const MB=b=>((b||0)/1048576).toFixed(1)+'MB';
 async function loadUsage(){if(!S.assets)return;try{const r=await S.assets.list();S.assetUsage=r.usage;if(S.tab==='settings')counterTab()}catch(e){}}
@@ -903,11 +908,15 @@ function vDrift(){if(!vSyncOn()||!S.vStart||S.vErr)return;const l=S.vlist||[];co
  else if(S.ytp&&S.ytp.getPlayerState&&S.ytp.getPlayerState()===1){const d=S.ytp.getDuration?S.ytp.getDuration():0;if(d>0&&want<d-1&&Math.abs(S.ytp.getCurrentTime()-want)>2.5)S.ytp.seekTo(want,true)}}
 function vReady(){S.vstReady=1;clearTimeout(S.vWait);if(!vSync()&&!S.vcur&&(S.vlist||[]).length){S.vidx=0;vPlay()}}
 function vNext(why){const l=S.vlist||[];if(!l.length)return;if(vSyncOn()&&upNow()&&!vSrvBad()){vAdvance(why);return}vLocalNext()}
+/* 혼자 재생할 때의 무작위: 한 바퀴에 한 번씩 모두 나오고, 방금 본 영상이 바로 또 나오지 않게 (서버 vPickIn과 같은 규칙) */
+function vBag(id,ks,last){if(!ks.length)return '';const B=S.vbags=S.vbags||{};let b=(B[id]||[]).filter(x=>ks.includes(x)&&x!==last);
+ if(!b.length){b=ks.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}if(b.length>1&&b[0]===last)b.push(b.shift())}
+ B[id]=b.slice(1);return b[0]}
 function vLocalNext(){const l=S.vlist||[];if(!l.length)return;if(l.length===1){const it=l[0];if(it.src){const v=$('#vid');if(v){v.currentTime=0;v.play().catch(()=>{})}}else if(S.ytp&&S.ytp.seekTo){S.ytp.seekTo(0);S.ytp.playVideo()}return}
  let ok=l.filter(vCan);if(!ok.length)ok=l;const cur=l[S.vidx%l.length];
- if(l.some(x=>x.ins)&&l.some(x=>!x.ins)){const q=!cur.ins;if(q)S.vlm=vkey(cur);else S.vli=vkey(cur);   /* '사이에 넣기' 영상 번갈아 재생 (서버 vPick과 같은 규칙) */
+ if(l.some(x=>x.ins)&&l.some(x=>!x.ins)){const q=!cur.ins;if(q)S.vlm=vkey(cur);else S.vli=vkey(cur);   /* 안내영상 번갈아 재생 (서버 vPick과 같은 규칙) */
   const want=ok.some(x=>!!x.ins===q)?q:!q,at=want?S.vli:S.vlm,g=l.filter(x=>!!x.ins===want),gi=g.findIndex(x=>vkey(x)===at);let k=gi;
-  if(!want&&S.config.videoOrder==='random'){const c=ok.filter(x=>!x.ins&&vkey(x)!==at);k=c.length?g.indexOf(c[Math.floor(Math.random()*c.length)]):gi}
+  if((want?S.config.insOrder:S.config.videoOrder)==='random'){const nk=vBag(want?'i':'m',ok.filter(x=>!!x.ins===want).map(vkey),at);k=nk?g.findIndex(x=>vkey(x)===nk):gi}
   else for(let n=0;n<g.length;n++){k=(k+1)%g.length;if(ok.includes(g[k]))break}
   S.vidx=l.indexOf(g[Math.max(0,k)]);vPlay();return}
  if(S.config.videoOrder==='random'){const c=ok.filter(x=>x!==cur);S.vidx=l.indexOf(c.length?c[Math.floor(Math.random()*c.length)]:ok[0])}
@@ -964,7 +973,7 @@ function customerParts(){
   else{const rest=items.filter(m=>!subs.includes(m.sub));html=bar+subs.map(sb=>`<h3 class="gsec">${esc(sb)}</h3>`+items.filter(m=>m.sub===sb).map(card).join('')).join('')+(rest.length?'<h3 class="gsec">기타</h3>'+rest.map(card).join(''):'')}}
  $('#cgrid').innerHTML=html;
  renderCart();
- const list=S.localVid?[{src:S.localVid,k:'local'}]:vids().map(x=>({...(x.yt?{yt:x.yt,k:x.yt}:{src:blob(x.id),k:x.id}),...(x.ins===true?{ins:1}:{})}));const sig=JSON.stringify(list);const v=$('#vid');
+ const list=S.localVid?[{src:S.localVid,k:'local'}]:vids().map(x=>({...(x.yt?{yt:x.yt,k:x.yt}:{src:blob(x.id),k:x.id}),...(x.ins===true&&insOn()?{ins:1}:{})}));const sig=JSON.stringify(list);const v=$('#vid');
  if(v&&v.dataset.sig!==sig){v.dataset.sig=sig;S.vlist=list;
   const i=S.vcur?list.findIndex(x=>vkey(x)===S.vcur):-1;
   if(i>=0&&!S.vErr){S.vidx=i;vSync()}
@@ -1112,13 +1121,13 @@ function vSettle(){
   return `<button class="panel" style="text-align:left" data-act="settle" data-id="${esc(t.id)}"><h3>${esc(t.place||t.name)}</h3><span class="fine">${esc(t.name)}</span><b style="font-size:26px">${won(sum)}</b><span>${u.length?'미결제 '+u.length+'건':'미결제 없음'}</span></button>`}).join('')||'<div class="empty">주문용 태블릿이 없습니다</div>'}</div>
  <p class="fine">실제 결제는 기존 카드단말기·현금으로 받고, 여기서는 결제 완료를 기록합니다. 카드단말기(VAN) 연동 여부 ${NEED} · 결제수단 목록 ${NEED}</p>`}
 /* 주문 한 건 결제(전달 완료 카드의 '결제하기'): 결제 수단을 누르면 바로 기록 */
-function pay1Modal(){const o=S.orders.find(x=>x.id===S.mctx.id);if(!o){closeModal();return}
- openModal(`<h2>${esc(o.place||o.tabletName||o.tabletId)} · #${orderNo(o)} 결제</h2><div class="review"><ul>${(o.items||[]).map(i=>`<li><span>${esc(i.name)}${(i.opts||[]).length?` <small>(${esc(i.opts.map(x=>x.n).join(', '))})</small>`:''}</span><b>×${i.qty}</b></li>`).join('')}</ul></div>
+function pay1Modal(){const o=findOrd(S.mctx.id);if(!o){closeModal();return}
+ openModal(`<h2>${esc(o.place||o.tabletName||o.tabletId)} · #${ordNo(o)} 결제</h2>${S.mctx.back?`<div class="fine">${slDay(o.dateKey)} ${hm(o.createdAt)} 주문</div>`:''}<div class="review"><ul>${(o.items||[]).map(i=>`<li><span>${esc(i.name)}${(i.opts||[]).length?` <small>(${esc(i.opts.map(x=>x.n).join(', '))})</small>`:''}</span><b>×${i.qty}</b></li>`).join('')}</ul></div>
  <div class="p1sum"><span>합계</span><span>${won(o.total)}</span></div>
  <div class="fine">실제 결제는 카드단말기·현금으로 받고, 결제 수단을 누르면 '결제 완료'로 기록됩니다.</div>
  <div class="p1m">${METHODS.filter(m=>m!=='기타').map(m=>`<button class="btn" data-act="pay1go" data-m="${m}">${m}</button>`).join('')}</div>
  <div class="p1etc"><button class="btn ghost sm" data-act="pay1go" data-m="기타">기타</button></div>
- <div class="mfoot"><button class="btn ghost" data-act="close">닫기</button></div>`)}
+ <div class="mfoot"><button class="btn ghost" data-act="${S.mctx.back?'slback':'close'}">${S.mctx.back?'목록으로':'닫기'}</button></div>`)}
 function payModal(){const c=S.mctx;const t=S.tablets.find(x=>x.id===c.tid)||{};const u=unpaidOf(c.tid);
  c.sel=new Set([...c.sel].filter(id=>u.some(o=>o.id===id)));const sum=u.filter(o=>c.sel.has(o.id)).reduce((s,o)=>s+(o.total||0),0);
  const paid=S.orders.filter(o=>o.tabletId===c.tid&&!o.test&&o.pay==='paid'&&o.status!=='canceled');
@@ -1193,14 +1202,27 @@ function vSales(){
  if(!rows)return ctl+(S.salesData&&S.salesData.loading?'<div class="empty">불러오는 중…</div>':S.salesData&&S.salesData.err?'<div class="alert">불러오지 못했습니다. 다시 조회해 주세요.</div>':'<div class="empty">조회를 눌러 주세요</div>');
  const r=stats(rows);const list=rows.filter(o=>S.salesTest||!o.test);
  const tbl=(h,body)=>`<table class="stack"><thead><tr>${h}</tr></thead><tbody>${body}</tbody></table>`;
- return ctl+`<div class="kpis"><div class="kpi main"><span>결제 완료 매출</span><b>${won(r.paid)}</b></div><div class="kpi"><span>미결제</span><b>${won(r.unpaid)}</b></div><div class="kpi"><span>주문 (취소 제외)</span><b>${r.n}건 · ${won(r.total)}</b></div><div class="kpi"><span>취소</span><b>${r.cn}건 · ${won(r.camt)}</b></div></div>
- <div class="two">${S.salesMode==='range'?`<div>${tbl('<th>날짜</th><th class="r">주문</th><th class="r">결제 완료</th><th class="r">미결제</th><th class="r">취소</th>',Object.keys(r.byDay).sort().map(d=>`<tr><td>${esc(d)}</td><td class="r">${r.byDay[d].n}</td><td class="r">${won(r.byDay[d].paid)}</td><td class="r">${won(r.byDay[d].unpaid)}</td><td class="r">${r.byDay[d].cn}</td></tr>`).join(''))}</div>`:''}
+ return ctl+`<div class="kpis"><button class="kpi main" data-act="slist" data-k="paid"><span>결제 완료 매출</span><b>${won(r.paid)}</b><small>눌러서 내역 보기 ›</small></button><button class="kpi${r.unpaid?' due':''}" data-act="slist" data-k="unpaid"><span>미결제${r.unpaid?' '+list.filter(SLK.unpaid[1]).length+'건':''}</span><b>${won(r.unpaid)}</b><small>눌러서 내역 보기 ›</small></button><button class="kpi" data-act="slist" data-k="all"><span>주문 (취소 제외)</span><b>${r.n}건 · ${won(r.total)}</b><small>눌러서 내역 보기 ›</small></button><button class="kpi" data-act="slist" data-k="cancel"><span>취소</span><b>${r.cn}건 · ${won(r.camt)}</b><small>눌러서 내역 보기 ›</small></button></div>
+ <div class="two">${S.salesMode==='range'?`<div>${tbl('<th>날짜</th><th class="r">주문</th><th class="r">결제 완료</th><th class="r">미결제</th><th class="r">취소</th>',Object.keys(r.byDay).sort().map(d=>`<tr class="slr" data-act="slist" data-k="all" data-day="${esc(d)}"><td>${esc(d)}</td><td class="r">${r.byDay[d].n}</td><td class="r">${won(r.byDay[d].paid)}</td><td class="r">${r.byDay[d].unpaid?`<button class="slu" data-act="slist" data-k="unpaid" data-day="${esc(d)}">${won(r.byDay[d].unpaid)}</button>`:won(0)}</td><td class="r">${r.byDay[d].cn}</td></tr>`).join(''))}</div>`:''}
  <div>${tbl('<th>태블릿</th><th class="r">주문</th><th class="r">금액</th><th class="r">결제 완료</th>',Object.entries(r.byTab).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${v.n}</td><td class="r">${won(v.amt)}</td><td class="r">${won(v.paid)}</td></tr>`).join('')||'<tr><td colspan="4">없음</td></tr>')}</div>
  <div>${tbl('<th>메뉴</th><th class="r">수량</th><th class="r">금액</th>',Object.entries(r.byMenu).sort((a,b)=>b[1].amt-a[1].amt).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${v.q}</td><td class="r">${won(v.amt)}</td></tr>`).join('')||'<tr><td colspan="3">없음</td></tr>')}</div>
  <div>${tbl('<th>결제 수단</th><th class="r">금액</th>',Object.entries(r.byMeth).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${won(v)}</td></tr>`).join('')||'<tr><td colspan="2">없음</td></tr>')}</div></div>
  <div class="bar"><h2 style="font-size:18px">주문 목록 ${list.length}건</h2><button class="btn sm ghost" data-act="csvdl">CSV 내려받기 (엑셀)</button></div>
  ${tbl('<th>날짜·시각</th><th>자리</th><th>내용</th><th>상태</th><th>결제</th><th class="r">금액</th>',list.map(o=>`<tr><td>${esc(o.dateKey)} ${hm(o.createdAt)}</td><td>${esc(o.place||o.tabletName)}${o.test?' <span class="tag test">테스트</span>':''}</td><td>${esc((o.items||[]).map(i=>i.name+' ×'+i.qty).join(', '))}${o.memo?`<div class="fine">${esc(o.memo)}</div>`:''}</td><td>${esc(ST[o.status]||o.status)}${o.cancelReason?`<div class="fine">${esc(o.cancelReason)}</div>`:''}</td><td>${o.pay==='paid'?'완료 · '+esc(o.payMethod):o.pay==='refunded'?'환불 · '+esc(o.payMethod||''):'미결제'}</td><td class="r">${won(o.total)}</td></tr>`).join('')||'<tr><td colspan="6">주문 없음</td></tr>')}
  <p class="fine">날짜는 태블릿 시계의 달력 날짜(자정 기준)로 나뉩니다. 새벽 영업분을 전날 매출로 볼지 ${NEED}</p>`}
+/* 내역·매출의 금액 칸(결제 완료·미결제·주문·취소)이나 날짜 줄을 누르면 해당 주문을 보여 줌. 후불 정산은 어제·오늘 주문만 보이므로 그 전 미결제도 여기서 결제 처리 */
+const SLK={paid:['결제 완료',o=>o.status!=='canceled'&&o.pay==='paid'],unpaid:['미결제',o=>o.status!=='canceled'&&o.pay!=='paid'],all:['주문 (취소 제외)',o=>o.status!=='canceled'],cancel:['취소',o=>o.status==='canceled']};
+const findOrd=id=>S.orders.find(x=>x.id===id)||(salesRows()||[]).find(x=>x.id===id);
+function ordNo(o){if(o.test)return 'T';const all=(salesRows()||[]).some(x=>x.id===o.id)?salesRows():S.orders;return String(all.filter(x=>x.dateKey===o.dateKey&&!x.test).findIndex(x=>x.id===o.id)+1)}
+const slDay=k=>{const d=new Date(k+'T00:00:00');return isNaN(d)?k:(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+'일월화수목금토'[d.getDay()]+')'};
+const slAgo=k=>{const n=Math.round((new Date(dkey()+'T00:00:00')-new Date(k+'T00:00:00'))/864e5);return n===0?'오늘':n===1?'어제':n>1?n+'일 전':''};
+function slModal(){const c=S.mctx,K=SLK[c.kind],rows=salesRows();if(!K||!rows){closeModal();return}
+ const l=rows.filter(o=>(S.salesTest||!o.test)&&(!c.day||o.dateKey===c.day)&&K[1](o)).reverse();
+ openModal(`<h2>${c.day?slDay(c.day)+' ':''}${K[0]} 내역</h2><div class="p1sum"><span>${l.length}건</span><span>${won(l.reduce((a,o)=>a+(o.total||0),0))}</span></div>
+ ${l.length?`<div class="sll">${l.map(o=>`<div class="slo"><div class="slh"><b>${slDay(o.dateKey)} ${hm(o.createdAt)}</b><span class="fine">${slAgo(o.dateKey)}</span><b class="slw">${esc(o.place||o.tabletName||o.tabletId)}</b><span class="fine">#${ordNo(o)}</span>${o.test?'<span class="tag test">테스트</span>':''}</div>
+ <ul>${(o.items||[]).map(i=>`<li><span>${esc(i.name)}${(i.opts||[]).length?` <small>(${esc(i.opts.map(x=>x.n).join(', '))})</small>`:''}</span><b>×${i.qty}</b></li>`).join('')}</ul>${o.memo?`<div class="fine">요청: ${esc(o.memo)}</div>`:''}${o.status==='canceled'&&o.cancelReason?`<div class="fine">취소 사유: ${esc(o.cancelReason)}</div>`:''}
+ <div class="slf"><span class="tag">${esc(ST[o.status]||o.status)}</span><span class="tag ${o.pay==='paid'?'paid':'unpaid'}">${o.pay==='paid'?'결제 완료'+(o.payMethod?' · '+esc(o.payMethod):'')+(o.paidAt?' · '+(dkey(new Date(o.paidAt))!==o.dateKey?slDay(dkey(new Date(o.paidAt)))+' ':'')+hm(o.paidAt):''):o.pay==='refunded'?'환불':'미결제'}</span><b>${won(o.total)}</b>${o.status!=='canceled'&&o.pay!=='paid'&&o.pay!=='refunded'?`<button class="btn sm" data-act="slpay" data-id="${esc(o.id)}">결제하기</button>`:''}</div></div>`).join('')}</div>`:'<div class="empty">해당하는 주문이 없습니다</div>'}
+ <div class="mfoot"><button class="btn ghost" data-act="close">닫기</button></div>`)}
 function csvText(){const rows=(salesRows()||[]).filter(o=>S.salesTest||!o.test);const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
  return [['날짜','시각','자리','태블릿','내용','상태','결제','결제수단','금액','테스트'].map(q).join(','),...rows.map(o=>[o.dateKey,hm(o.createdAt),o.place,o.tabletName,(o.items||[]).map(i=>i.name+' x'+i.qty).join(' / '),ST[o.status]||o.status,o.pay==='paid'?'완료':o.pay==='refunded'?'환불':'미결제',o.payMethod,o.total,o.test?'Y':''].map(q).join(','))].join('\n')}
 
@@ -1223,9 +1245,9 @@ function decModal(){const d=S.mctx.d;
 /* 설정 */
 function vSettings(){const c=S.config;const t=me()||{};
  return `<div class="bar"><h2>설정</h2></div><div class="two">
- <div class="setpair"><div class="panel"><h3>고객 화면 동영상 (재생 목록)</h3>${(()=>{const vs=vids();const tot=vs.reduce((s,x)=>s+(x.size||0),0);return vs.length?`<div class="review vlbox"><ul>${vs.map((x,i)=>`<li><span><b title="${esc(x.name||'')}">${i+1}. ${x.ins?'<span class="tag vins">사이</span> ':''}${x.yt?'<span class="tag">유튜브</span> ':''}${esc(x.name||(x.yt?x.yt:'영상'))}</b><small>${x.yt?'youtu.be/'+esc(x.yt):MB(x.size)}</small></span><span class="catrow"><button class="btn sm ghost" data-act="vup" data-i="${i}" aria-label="앞으로">▲</button><button class="btn sm ghost" data-act="vdn" data-i="${i}" aria-label="뒤로">▼</button></span><button class="btn sm ${x.ins?'vinson':'ghost'}" data-act="vins" data-i="${i}" aria-pressed="${!!x.ins}">${x.ins?'✓ 넣는 중':'사이에 넣기'}</button><button class="btn sm ghost" data-act="vdel" data-i="${i}">빼기</button></li>`).join('')}</ul></div><span class="fine">${vs.length}개 · 합계 ${MB(tot)}${vs.length>5?' · 목록 위에서 마우스 휠로 넘겨 보세요':''} · 끝나면 다음 영상으로 이어서 재생하고, 마지막 다음엔 처음부터 반복</span>`:'<span class="fine">등록된 동영상이 없습니다. 틀어 둘 영상 파일 '+NEED+'</span>'})()}
- ${vMixInfo()}
- <label class="form"><span>재생 순서 (주문용 태블릿 6대는 항상 같은 영상을 같은 장면으로 함께 봅니다)</span><select id="vOrd"><option value="seq"${c.videoOrder!=='random'?' selected':''}>차례대로 (위 목록 순서)</option><option value="random"${c.videoOrder==='random'?' selected':''}>무작위 (6대가 같은 순서로)</option></select></label>
+ <div class="setpair"><div class="panel"><h3>고객 화면 동영상 (재생 목록)</h3>${(()=>{const vs=vids();const tot=vs.reduce((s,x)=>s+(x.size||0),0);return vs.length?`<div class="review vlbox"><ul>${vs.map((x,i)=>`<li><span><b title="${esc(x.name||'')}">${i+1}. ${x.ins?'<span class="tag vins">안내</span> ':''}${x.yt?'<span class="tag">유튜브</span> ':''}${esc(x.name||(x.yt?x.yt:'영상'))}</b><small>${x.yt?'youtu.be/'+esc(x.yt):MB(x.size)}</small></span><span class="catrow"><button class="btn sm ghost" data-act="vup" data-i="${i}" aria-label="앞으로">▲</button><button class="btn sm ghost" data-act="vdn" data-i="${i}" aria-label="뒤로">▼</button></span><button class="btn sm ${x.ins?'vinson':'ghost'}" data-act="vins" data-i="${i}" aria-pressed="${!!x.ins}">${x.ins?'✓ 안내영상':'안내영상으로'}</button><button class="btn sm ghost" data-act="vdel" data-i="${i}">빼기</button></li>`).join('')}</ul></div><span class="fine">${vs.length}개 · 합계 ${MB(tot)}${vs.length>5?' · 목록 위에서 마우스 휠로 넘겨 보세요':''} · 끝나면 다음 영상으로 이어서 재생하고, 마지막 다음엔 처음부터 반복</span>`:'<span class="fine">등록된 동영상이 없습니다. 틀어 둘 영상 파일 '+NEED+'</span>'})()}
+ ${insPanel()}
+ <label class="form"><span>${vids().some(x=>x.ins===true)&&insOn()?'안내영상이 아닌 영상의 ':''}재생 순서 (주문용 태블릿 6대는 항상 같은 영상을 같은 장면으로 함께 봅니다)</span><select id="vOrd"><option value="seq"${c.videoOrder!=='random'?' selected':''}>차례대로 (위 목록 순서)</option><option value="random"${c.videoOrder==='random'?' selected':''}>무작위 (6대가 같은 순서로)</option></select></label>
  <div class="catrow">${S.assets?'<label class="btn">동영상 파일 추가<input type="file" accept="video/mp4,video/webm" data-up="video" multiple hidden></label>':'<span class="fine">이 계정은 올리기 권한이 없습니다</span>'}</div>
  <div class="catrow"><input id="ytUrl" placeholder="유튜브 링크 붙여넣기 (youtube.com/watch?v=… 또는 youtu.be/…)" style="flex:1 1 260px"><button class="btn ghost" data-act="ytadd">유튜브 추가</button></div>
  <span class="fine">유튜브는 주문용 태블릿이 인터넷에 연결되어 있어야 나옵니다. 영상 주인이 퍼가기를 막은 영상은 재생되지 않고 다음 영상으로 넘어가며, 영상에 따라 유튜브 광고가 나올 수 있습니다.</span>
@@ -1331,7 +1353,15 @@ async function act(a,d,b){const c=S.mctx;
  case 'odone':{const o=S.orders.find(x=>x.id===d.id);if(o)await updOrder(o,{status:'done'},'전달 완료');break}
  case 'oback':{const o=S.orders.find(x=>x.id===d.id);if(o&&armed(b))await updOrder(o,{status:'accepted'},'접수로 되돌림');break}
  case 'opay':{const o=S.orders.find(x=>x.id===d.id);if(!o)break;S.mctx={type:'pay1',id:o.id};pay1Modal();break}
- case 'pay1go':{const o=S.orders.find(x=>x.id===(c&&c.id));const m=d.m;if(!o||!m)break;if(o.pay==='paid'){closeModal();S.mctx=null;break}
+ case 'slist':S.mctx={type:'sl',kind:d.k,day:d.day||''};slModal();break;
+ case 'slpay':{if(!findOrd(d.id))break;S.mctx={type:'pay1',id:d.id,back:{type:'sl',kind:c.kind,day:c.day}};pay1Modal();break}
+ case 'slback':S.mctx=c&&c.back||null;if(S.mctx)slModal();else closeModal();break;
+ case 'pay1go':{let o=findOrd(c&&c.id);const m=d.m;if(!o||!m)break;const back=c.back;
+  if(back){document.querySelectorAll('#modal [data-act=pay1go]').forEach(x=>x.disabled=true);   /* 지난 주문은 화면에 있는 값이 옛날 것일 수 있어 최신 상태를 다시 확인 */
+   try{const g=await timeout(S.db.doc('orders/'+o.id).get(),12000);if(g.exists)Object.assign(o,g.data())}catch(e){toast('서버에 연결할 수 없어 기록하지 못했습니다','bad');pay1Modal();break}
+   if(o.pay==='paid'||o.status==='canceled'){toast(o.pay==='paid'?'이미 결제 완료된 주문입니다':'이미 취소된 주문입니다');S.mctx=back;counterTab();slModal();break}
+   const at=NOW();if(await updOrder(o,{pay:'paid',payMethod:m,paidAt:at},'결제 완료 ('+m+')')){const r=(salesRows()||[]).find(x=>x.id===o.id)||o;Object.assign(r,{pay:'paid',payMethod:m,paidAt:at});toast(slDay(o.dateKey)+' #'+ordNo(o)+' '+won(o.total)+' 결제 완료 ('+m+')로 기록했습니다','ok');S.mctx=back;counterTab();slModal()}else pay1Modal();break}
+  if(o.pay==='paid'){closeModal();S.mctx=null;break}
   document.querySelectorAll('#modal [data-act=pay1go]').forEach(x=>x.disabled=true);
   if(await updOrder(o,{pay:'paid',payMethod:m,paidAt:NOW()},'결제 완료 ('+m+')')){S.mctx=null;closeModal();toast('#'+orderNo(o)+' '+won(o.total)+' 결제 완료 ('+m+')로 기록했습니다','ok')}else pay1Modal();break}
  case 'ocan':{const o=S.orders.find(x=>x.id===d.id);if(o)cancelModal(o);break}
@@ -1408,7 +1438,7 @@ async function act(a,d,b){const c=S.mctx;
  case 'importgo':{const {d,items}=c;const applyCfg=!!(document.getElementById('impCfg')||{}).checked;const doSync=!!(document.getElementById('impSync')||{}).checked;S.mctx={type:'importing',lock:true};openModal('<h2>가져오는 중…</h2><div class="notice" id="impProg">준비 중</div>');
   const cats0=[...(S.config.categories||[])];(d.categories||[]).forEach(x=>{if(typeof x==='string'&&!cats0.includes(x))cats0.push(x)});items.forEach(it=>{if(!cats0.includes(it.cat))cats0.push(it.cat)});
   const sc={...(S.config.subcats||{})};Object.entries(d.subcats||{}).forEach(([k,v])=>{const cur=[...(sc[k]||[])];(Array.isArray(v)?v:[]).forEach(x=>{if(typeof x==='string'&&!cur.includes(x))cur.push(x)});sc[k]=cur});
-  const extra={};if(applyCfg&&d.config&&typeof d.config==='object'){const k=d.config;if(typeof k.storeName==='string')extra.storeName=k.storeName.slice(0,40);if(Array.isArray(k.callReasons))extra.callReasons=k.callReasons.filter(x=>typeof x==='string').slice(0,20);if(k.voice&&typeof k.voice==='object')extra.voice=k.voice;if(k.videoOrder==='random'||k.videoOrder==='seq')extra.videoOrder=k.videoOrder;if(Number(k.videoPct))extra.videoPct=Math.max(20,Math.min(60,Number(k.videoPct)));if([2,3,4].includes(Number(k.gridCols)))extra.gridCols=Number(k.gridCols);if(k.startVol!=null&&Number.isFinite(Number(k.startVol)))extra.startVol=Math.max(0,Math.min(100,Number(k.startVol)));if(Number(k.closedInterval))extra.closedInterval=Math.max(1,Math.min(10,Number(k.closedInterval)));if(k.closedOrder==='seq'||k.closedOrder==='random')extra.closedOrder=k.closedOrder;
+  const extra={};if(applyCfg&&d.config&&typeof d.config==='object'){const k=d.config;if(typeof k.storeName==='string')extra.storeName=k.storeName.slice(0,40);if(Array.isArray(k.callReasons))extra.callReasons=k.callReasons.filter(x=>typeof x==='string').slice(0,20);if(k.voice&&typeof k.voice==='object')extra.voice=k.voice;if(k.videoOrder==='random'||k.videoOrder==='seq')extra.videoOrder=k.videoOrder;if(k.insOrder==='random'||k.insOrder==='seq')extra.insOrder=k.insOrder;if(k.videoOrder||k.insOrder||k.insOn===false)extra.insOn=k.insOn!==false;if(Number(k.videoPct))extra.videoPct=Math.max(20,Math.min(60,Number(k.videoPct)));if([2,3,4].includes(Number(k.gridCols)))extra.gridCols=Number(k.gridCols);if(k.startVol!=null&&Number.isFinite(Number(k.startVol)))extra.startVol=Math.max(0,Math.min(100,Number(k.startVol)));if(Number(k.closedInterval))extra.closedInterval=Math.max(1,Math.min(10,Number(k.closedInterval)));if(k.closedOrder==='seq'||k.closedOrder==='random')extra.closedOrder=k.closedOrder;
    if(Array.isArray(k.closedSlides)&&k.closedSlides.length){const out=[];for(const x of k.closedSlides.slice(0,SL_MAX)){if(!x||typeof x.img!=='string'||!x.img.startsWith('data:image/'))continue;try{const bl=d2b(x.img);const r=await S.assets.upload(bl,{type:bl.type||'image/jpeg'});const dk=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v:'';out.push({id:r.id,on:x.on!==false,from:dk(x.from),to:dk(x.to),name:String(x.name||'').slice(0,60),...(x.keep===true&&out.filter(y=>y.keep).length<KEEP_MAX?{keep:true}:{})})}catch(e){}}if(out.length)extra.closedSlides=out}
    if(k.printer&&typeof k.printer==='object'){const pc={...k.printer};const cur=S.config.printer||{};if(!/^COM\d/i.test(String(pc.port||''))&&cur.port)pc.port=cur.port;extra.printer=pc}
    if(typeof k.closedImg==='string'&&k.closedImg.startsWith('data:image/')){try{const b=d2b(k.closedImg);const r=await S.assets.upload(b,{type:b.type||'image/jpeg'});extra.closedImg=r.id}catch(x){}}
@@ -1447,7 +1477,8 @@ async function act(a,d,b){const c=S.mctx;
  case 'vdel':{if(!armed(b))return;const vs=vids();const x=vs.splice(+d.i,1)[0];if(x&&await saveVids(vs)&&S.assets&&x.id){S.assets.delete(x.id).then(loadUsage).catch(()=>{})}break}
  case 'ytadd':{const el=$('#ytUrl');const id=ytId(el.value);if(!id)return toast('유튜브 영상 링크를 확인해 주세요','bad');if(vids().some(x=>x.yt===id))return toast('이미 목록에 있는 영상입니다');let name='';try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));if(r.ok)name=String((await r.json()).title||'').slice(0,120)}catch(e){}
   if(await saveVids([...vids(),{yt:id,name}])){el.value='';toast('유튜브 영상을 추가했습니다. 모든 주문용 태블릿에 적용됩니다','ok')}break}
- case 'vins':{const vs=vids().map(x=>({...x}));const x=vs[+d.i];if(!x)return;if(x.ins)delete x.ins;else x.ins=true;if(await saveVids(vs))toast(x.ins?'다른 영상이 한 편 끝날 때마다 이 영상이 나옵니다':'사이에 넣기를 껐습니다','ok');break}
+ case 'vins':{const vs=vids().map(x=>({...x}));const x=vs[+d.i];if(!x)return;if(x.ins)delete x.ins;else x.ins=true;if(await saveVids(vs))toast(x.ins?(insOn()?'안내영상으로 정했습니다. 다른 영상이 한 편 끝날 때마다 나옵니다':'안내영상으로 정했습니다. 아래 스위치를 켜면 사이마다 나옵니다'):'안내영상에서 뺐습니다','ok');break}
+ case 'instoggle':{const on=!insOn();if(await saveConfig({insOn:on}))toast(on?'안내영상을 다른 영상 사이마다 무조건 넣습니다':'안내영상 사이에 넣기를 껐습니다','ok');counterTab();break}
  case 'vup':case 'vdn':{const vs=vids();const i=+d.i,j=a==='vup'?i-1:i+1;if(j<0||j>=vs.length)return;[vs[i],vs[j]]=[vs[j],vs[i]];await saveVids(vs);break}
  case 'testclear':{if(!armed(b))return;const ts=S.orders.filter(o=>o.test);for(const o of ts)await w('orders/'+o.id,r=>r.delete());toast('테스트 주문 '+ts.length+'건을 지웠습니다','ok');break}
  }}
@@ -1475,6 +1506,7 @@ async function slChange(e){const el=e.target;
 if(el&&el.id==='payProv'){const pm=payCfgC(),on=pm.mode!=='off',v=el.value==='toss'?'toss':'test';if(await saveConfig({payment:{...pm,prov:v,mode:on?v:'off'}}))toast(v==='toss'?'토스페이먼츠(테스트)로 바꿨습니다'+(on?'':' · QR 결제를 켜면 손님 화면에 보입니다'):'가짜 결제로 바꿨습니다','ok');counterTab();return}
 if(!el||!el.id&&!(el.dataset&&el.dataset.sl))return;
  if(el.id==='slInt'){if(await saveConfig({closedInterval:Math.max(1,Math.min(10,+el.value||1))}))toast(el.value+'분마다 바뀝니다','ok');counterTab();return}
+ if(el.id==='insOrd'){if(await saveConfig({insOrder:el.value==='random'?'random':'seq'}))toast(el.value==='random'?'안내영상을 무작위로 넣습니다':'안내영상을 목록 순서대로 넣습니다','ok');counterTab();return}
  if(el.id==='vOrd'){if(await saveConfig({videoOrder:el.value==='random'?'random':'seq'}))toast(el.value==='random'?'무작위로 재생합니다 (지금 보던 영상은 그대로 이어집니다)':'목록 순서대로 재생합니다','ok');counterTab();return}
  if(el.id==='slOrd'){if(await saveConfig({closedOrder:el.value==='seq'?'seq':'random'}))toast(el.value==='seq'?'차례대로 바뀝니다':'무작위로 바뀝니다','ok');counterTab();return}
  if(!el.dataset||!el.dataset.sl)return;const i=+el.dataset.i,l=slides().map(x=>({...x}));if(!(i>=0&&i<l.length))return;
