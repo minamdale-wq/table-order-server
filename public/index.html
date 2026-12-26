@@ -264,7 +264,7 @@ button.opsw.armed{background:#c0392b;border-color:#c0392b;color:#fff;font-weight
 .ticket.st-done{opacity:1!important;border-top-color:#2d8a57!important;background:linear-gradient(180deg,#eef7f0,#f8fcf9 50%)!important;color:#4d5a50}
 .ticket.st-done header b::after{content:' ✓ 완료';font-size:12px;font-weight:800;color:#fff;background:#2d8a57;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 .setpair{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:1000px){.setpair{grid-template-columns:minmax(0,1fr)}}
-.vlbox{max-height:296px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fffdf9}.vlbox li{height:57px;box-sizing:border-box;padding:0;align-items:center;gap:8px}.vlbox li:last-child{border-bottom:0}.vlbox li>span:first-child{min-width:0;display:grid;gap:2px}.vlbox li b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li .catrow{flex-wrap:nowrap}
+.btn.vinson{background:#d9691a!important;border-color:#d9691a!important;color:#fff!important}.tag.vins{background:#d9691a;color:#fff}.vmix{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.6}.vover{color:var(--bad);font-size:14px}.vmix .vinst{color:#b4530f}.vlbox .btn{white-space:nowrap;padding-left:10px;padding-right:10px}.vlbox{max-height:296px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px;background:#fffdf9}.vlbox li{height:57px;box-sizing:border-box;padding:0;align-items:center;gap:8px}.review.vlbox li{grid-template-columns:minmax(0,1fr) auto 98px auto;align-items:center;gap:8px;padding:0}.vlbox li:last-child{border-bottom:0}.vlbox li>span:first-child{min-width:0;display:grid;gap:2px}.vlbox li b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vlbox li .catrow{flex-wrap:nowrap}
 .panel.slpanel{grid-column:auto}.slpanel .vgrid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.slmeta .vchk{white-space:nowrap}.slpanel .sldate{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.slpanel .sldate input{width:11em!important;min-width:0;flex:none;min-height:36px}
 .slnow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.slnow img{width:220px;max-width:100%;aspect-ratio:4/3;object-fit:contain;background:#0d1a14;border-radius:10px}
 .sllist{display:grid;gap:8px;max-height:calc(5*116px);overflow-y:auto}
@@ -550,13 +550,16 @@ const volOff=()=>!!(S.vol.m||!S.vol.v||S.volBlocked); /* 반드시 true/false �
 const canSound=()=>!!window.TODApp||!!(navigator.userActivation&&navigator.userActivation.hasBeenActive);
 /* 유튜브 자막(자동 생성 포함)을 끈다. 영상 안에 새겨진 자막은 끌 수 없음 */
 function ytNoCC(){try{const p=S.ytp;if(!p)return;try{p.setOption('captions','track',{})}catch(e){}try{p.unloadModule('captions')}catch(e){}try{p.unloadModule('cc')}catch(e){}}catch(e){}}
-function ytVol(){try{if(!S.ytp||!S.ytp.setVolume)return;S.ytp.setVolume(S.vol.v);
+/* 올린 영상이 나오는 동안 숨은 유튜브가 다시 재생되거나(소리 겹침) 끝남 신호로 영상을 넘기지 않게 */
+const ytHid=()=>{const y=$('#ytwrap');return !y||y.hidden};
+function ytQuiet(){try{S.ytp.mute();const st=S.ytp.getPlayerState();if(st===1||st===3)S.ytp.pauseVideo()}catch(e){}}
+function ytVol(){try{if(!S.ytp||!S.ytp.setVolume)return;if(ytHid()){clearTimeout(S.ytChk);ytQuiet();return}S.ytp.setVolume(S.vol.v);
  if(S.vol.m||!S.vol.v){S.ytp.mute();return}
  if(!canSound()){S.ytp.mute();S.volBlocked=true;volUI();try{S.ytp.playVideo()}catch(e){}return}
  S.ytp.unMute();try{S.ytp.playVideo()}catch(e){}
  if(window.TODApp){if(S.volBlocked){S.volBlocked=false;volUI()}return} /* 주문용 앱은 터치 없이도 소리가 나므로 '막힘'으로 판단하지 않음 — 아래 감시(ytWatch)가 소리를 되살림 */
  // 크롬이 소리 있는 재생을 막아 멈췄으면: 소리를 끄고 다시 재생, 다음 터치 때 소리 켬
- clearTimeout(S.ytChk);S.ytChk=setTimeout(()=>{try{const st=S.ytp.getPlayerState();if(st!==1&&st!==3&&st!==0){S.ytp.mute();S.ytp.playVideo();S.volBlocked=true;volUI()}}catch(e){}},1500)}catch(e){}}
+ clearTimeout(S.ytChk);S.ytChk=setTimeout(()=>{try{if(ytHid())return;const st=S.ytp.getPlayerState();if(st!==1&&st!==3&&st!==0){S.ytp.mute();S.ytp.playVideo();S.volBlocked=true;volUI()}}catch(e){}},1500)}catch(e){}}
 function applyVol(){const v=$('#vid');if(v){v.volume=S.vol.v/100;const want=S.vol.m||!S.vol.v;if(want){v.muted=true}else{v.muted=false;if(v.getAttribute('src')){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{v.muted=true;S.volBlocked=true;volUI();v.play().catch(()=>{})})}}}ytVol();volUI()}
 function volUI(){const b=$('#volbtn');if(!b)return;const off=volOff();b.innerHTML=off?ICON.mute:(S.vol.v<45?ICON.volLow:ICON.vol);b.classList.toggle('off',off);
  const m=$('#volm');if(m)m.innerHTML=off?ICON.mute:ICON.vol;const r=$('#volr');if(r&&document.activeElement!==r)r.value=S.vol.v;const t=$('#volv');if(t)t.textContent=(S.vol.m?0:S.vol.v)}
@@ -599,7 +602,20 @@ function closedUI(){const ov=$('#closedov');if(!ov)return;const shut=!isOpen();o
    im.onload=()=>{if(im.dataset.want!==src)return;im.hidden=false;tx.hidden=true;bg.style.backgroundImage='url("'+src+'")';setTimeout(()=>{im.style.opacity='1';bg.style.opacity='1'},30)};im.setAttribute('src',src)};
   if(!im.hidden&&im.getAttribute('src')){im.style.opacity='0';bg.style.opacity='0';setTimeout(show,700)}else show()}
  const l=slidesActive();if(l.length>1){try{const nx=new Image();nx.src=offUrl(slideAt(l,slSlot()+1))}catch(e){}}}
-setInterval(()=>{try{closedUI()}catch(e){}try{if(document.documentElement.classList.contains('cx'))offSync()}catch(e){}},5000);
+/* '사이에 넣기' 영상(올린 파일)은 주문용 태블릿이 미리 받아 둠(합계 100MB까지) → 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옴 */
+const INS_MAX=100*1048576,OFFV={m:{},z:{},bad:{},run:false};
+function insKeep(){let t=0;const a=[];for(const x of vids()){if(x.ins!==true||!okId(x.id))continue;const z=Number(x.size)||0;if(t+z>INS_MAX)continue;t+=z;a.push(x.id)}return a}
+async function offVid(){if(!window.TOD_API||OFFV.run)return;const want=new Set(insKeep().map(blob)),v=$('#vid'),now=v&&v.getAttribute('src');
+ Object.keys(OFFV.m).forEach(u=>{if(!want.has(u)&&OFFV.m[u]!==now){try{URL.revokeObjectURL(OFFV.m[u])}catch(e){}delete OFFV.m[u];delete OFFV.z[u]}});
+ const todo=[...want].filter(u=>!OFFV.m[u]&&!(OFFV.bad[u]&&Date.now()<OFFV.bad[u]));if(!todo.length||!upNow())return;
+ OFFV.run=true;try{for(const u of todo){try{const b=await timeout(fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob()}),600000);
+  if(Object.values(OFFV.z).reduce((x,y)=>x+y,b.size)>INS_MAX){OFFV.bad[u]=Date.now()+3600000;continue}OFFV.m[u]=URL.createObjectURL(b);OFFV.z[u]=b.size;delete OFFV.bad[u]}catch(e){OFFV.bad[u]=Date.now()+60000}if(!upNow())break}}finally{OFFV.run=false}}
+const vCan=x=>!x.src||!window.TOD_API||!!S.localVid||!!OFFV.m[x.src]||(upNow()&&!vSrvBad()); /* 서버가 꺼졌을 때 지금 틀 수 있는 영상인가 */
+const vSrvBad=()=>!!S.vBad&&Date.now()-S.vBad<60000; /* 방금 서버가 대답이 없었음 */
+/* 저장본 ↔ 서버 주소 바꿔 틀기 (한쪽이 안 나오면 한 번만) */
+function vAlt(){const v=$('#vid');if(!v||v.dataset.alt)return false;const u=v.dataset.u,m=OFFV.m[u],c=v.getAttribute('src');if(!m||!c)return false;v.dataset.alt='1';v.src=c===m?u:m;v.play().catch(()=>{});vStall();return true}
+function vStall(){clearTimeout(S.vStallT);const v=$('#vid'),c=v&&v.getAttribute('src');if(c)S.vStallT=setTimeout(()=>{if(v.getAttribute('src')===c&&v.readyState<2&&!vAlt()&&(!upNow()||vSrvBad()))vNext()},7000)}
+setInterval(()=>{try{closedUI()}catch(e){}try{if(document.documentElement.classList.contains('cx')){offSync();offVid()}}catch(e){}},5000);
 async function shrinkImg(f,max,alpha){max=max||1600;try{const url=URL.createObjectURL(f);const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
  const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));if(sc>=1&&f.size<800000){URL.revokeObjectURL(url);return f}
  const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
@@ -662,7 +678,7 @@ async function menuExport(){if(!S.menu.length)return toast('내보낼 메뉴가 
   if(m.img&&blob(m.img)){try{const r=await fetch(blob(m.img));if(r.ok)it.image=await toDataURL(await r.blob());else miss++}catch(x){miss++}}items.push(it)}
  const c=S.config||{};let closedImg;if(c.closedImg&&blob(c.closedImg)){try{const r=await fetch(blob(c.closedImg));if(r.ok)closedImg=await toDataURL(await r.blob())}catch(x){}}
  const slOut=[];for(const x of slides()){try{const u=blob(x.id);const r=u&&await fetch(u);if(r&&r.ok)slOut.push({img:await toDataURL(await r.blob()),on:x.on!==false,from:x.from||'',to:x.to||'',name:x.name||'',keep:x.keep===true||undefined})}catch(e){}}
- const vAll=vids(),yt=vAll.filter(v=>okYt(v.yt)).map(v=>({yt:v.yt,name:v.name||''})),vFiles=vAll.length-yt.length;
+ const vAll=vids(),yt=vAll.filter(v=>okYt(v.yt)).map(v=>({yt:v.yt,name:v.name||'',ins:v.ins===true||undefined})),vFiles=vAll.length-yt.length;
  const tabs=(S.tablets||[]).map(t=>({id:t.id,no:t.no,name:t.name,role:t.role,place:t.place||'',model:t.model||'',note:t.note||'',voiceName:t.voiceName||'',testMode:!!t.testMode}));
  const d={format:'table-order-menu',version:2,note:(c.storeName||'테이블 오더')+' 메뉴·설정 '+new Date().toLocaleString('ko-KR'),categories:c.categories||[],subcats:c.subcats||{},
   config:{storeName:c.storeName||'',callReasons:c.callReasons||[],voice:c.voice||undefined,videoPct:c.videoPct||undefined,gridCols:c.gridCols||undefined,startVol:c.startVol!=null?c.startVol:undefined,closedSlides:slOut.length?slOut:undefined,closedInterval:c.closedInterval||undefined,closedOrder:c.closedOrder||undefined,videoOrder:c.videoOrder||undefined,printer:c.printer||undefined,closedImg,youtube:yt,videoFiles:vFiles},tablets:tabs,items};
@@ -741,6 +757,13 @@ function moveTo(id,pos){const m=menuById(id);if(!m)return;const g=catOrder(m.cat
 const okYt=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v);
 function ytId(u){u=String(u||'').trim();if(okYt(u))return u;try{const x=new URL(u);const h=x.hostname.replace(/^www\.|^m\./,'');if(h==='youtu.be')return okYt(x.pathname.slice(1,12))?x.pathname.slice(1,12):null;if(h.endsWith('youtube.com')||h.endsWith('youtube-nocookie.com')){const v=x.searchParams.get('v');if(okYt(v))return v;const m=/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/.exec(x.pathname);if(m)return m[1]}}catch(e){}return null}
 const vids=()=>Array.isArray(S.config.videos)?S.config.videos.filter(v=>v&&(okId(v.id)||okYt(v.yt))):(okId(S.config.videoId)?[{id:S.config.videoId,name:S.config.videoName||'',size:S.config.videoSize||0}]:[]);
+/* 설정 화면 안내: '사이에 넣기' 영상이 있을 때 실제로 나오는 순서 */
+function vMixInfo(){const vs=vids().map((x,i)=>({n:i+1,ins:x.ins===true,name:x.name||x.yt||'영상'}));if(vs.length<2)return '';const g=vs.filter(x=>x.ins),m=vs.filter(x=>!x.ins);
+ if(!g.length)return `<span class="fine">안내 영상처럼 중간중간 꼭 나와야 하는 영상은 '사이에 넣기'를 누르세요. 다른 영상이 한 편 끝날 때마다 반드시 나옵니다.</span>`;
+ if(!m.length)return `<span class="fine">모든 영상이 '사이에 넣기'라서 그냥 이어서 재생합니다. 뮤직비디오 쪽은 '사이에 넣기'를 꺼 주세요.</span>`;
+ const rnd=S.config.videoOrder==='random',out=[];for(let i=0;i<3;i++){out.push(rnd?'<b>무작위 영상</b>':`<b>${m[i%m.length].n}번</b>`);out.push(`<b class="vinst">${g[i%g.length].n}번(사이)</b>`)}
+ const up=vids().filter(x=>x.ins===true&&okId(x.id)),kp=insKeep(),no=up.length-kp.length;
+ return `<div class="vmix">나오는 순서: ${out.join(' → ')} → …</div>${up.length?`<span class="fine">올린 '사이' 영상은 주문용 태블릿이 미리 받아 두어서, 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옵니다 (합계 100MB까지, 지금 ${MB(up.reduce((a,x)=>a+(x.size||0),0))}).</span>${no?`<b class="vover">용량이 넘어 저장하지 못하는 영상 ${no}개는 서버가 꺼지면 나오지 않습니다. 영상 용량을 줄여 주세요.</b>`:''}`:''}`}
 const saveVids=list=>saveConfig({videos:list,videoId:undefined,videoName:undefined,videoSize:undefined});
 const MB=b=>((b||0)/1048576).toFixed(1)+'MB';
 async function loadUsage(){if(!S.assets)return;try{const r=await S.assets.list();S.assetUsage=r.usage;if(S.tab==='settings')counterTab()}catch(e){}}
@@ -873,29 +896,37 @@ const vkey=it=>it?(it.yt||it.k||''):'';
 const vSyncOn=()=>!!window.TOD_API&&!S.localVid&&!!S.vst&&!!S.vst.k;
 function vSync(){const st=S.vst;if(!window.TOD_API||S.localVid||!st||!st.k)return false;const l=S.vlist||[];const i=l.findIndex(x=>vkey(x)===st.k);if(i<0)return false;
  if(S.vn===st.n&&S.vcur===st.k)return true;
- S.vn=st.n;S.vidx=i;const off=Math.max(0,(NOW()-st.t)/1000);vPlay(off<1?0:off);return true}
-async function vAdvance(why){const n=S.vn;try{const r=await window.TOD_API('/api/vnext',{n,tabletId:S.dev,why:why||'end'});if(r&&r.state&&r.state.k){S.vst=r.state;if(!vSync())vLocalNext()}else vLocalNext()}catch(e){vLocalNext()}}
+ S.vn=st.n;S.vidx=i;S.vlm=st.lm;S.vli=st.li;const off=Math.max(0,(NOW()-st.t)/1000);vPlay(off<1?0:off);return true}
+async function vAdvance(why){const n=S.vn;try{const r=await timeout(window.TOD_API('/api/vnext',{n,tabletId:S.dev,why:why||'end'}),5000);S.vBad=0;if(r&&r.state&&r.state.k){S.vst=r.state;if(!vSync())vLocalNext()}else vLocalNext()}catch(e){S.vBad=Date.now();vLocalNext()}}
 function vDrift(){if(!vSyncOn()||!S.vStart||S.vErr)return;const l=S.vlist||[];const it=l[S.vidx%l.length];if(!it)return;const want=(NOW()-S.vStart)/1000;
  if(it.src){const v=$('#vid');if(!v||v.paused||v.hidden||!(v.duration>0))return;if(want<v.duration-1&&Math.abs(v.currentTime-want)>2)v.currentTime=want}
  else if(S.ytp&&S.ytp.getPlayerState&&S.ytp.getPlayerState()===1){const d=S.ytp.getDuration?S.ytp.getDuration():0;if(d>0&&want<d-1&&Math.abs(S.ytp.getCurrentTime()-want)>2.5)S.ytp.seekTo(want,true)}}
 function vReady(){S.vstReady=1;clearTimeout(S.vWait);if(!vSync()&&!S.vcur&&(S.vlist||[]).length){S.vidx=0;vPlay()}}
-function vNext(why){const l=S.vlist||[];if(!l.length)return;if(vSyncOn()){vAdvance(why);return}vLocalNext()}
+function vNext(why){const l=S.vlist||[];if(!l.length)return;if(vSyncOn()&&upNow()&&!vSrvBad()){vAdvance(why);return}vLocalNext()}
 function vLocalNext(){const l=S.vlist||[];if(!l.length)return;if(l.length===1){const it=l[0];if(it.src){const v=$('#vid');if(v){v.currentTime=0;v.play().catch(()=>{})}}else if(S.ytp&&S.ytp.seekTo){S.ytp.seekTo(0);S.ytp.playVideo()}return}
- if(S.config.videoOrder==='random'){let j;do{j=Math.floor(Math.random()*l.length)}while(j===S.vidx%l.length);S.vidx=j}else S.vidx=(S.vidx+1)%l.length;vPlay()}
+ let ok=l.filter(vCan);if(!ok.length)ok=l;const cur=l[S.vidx%l.length];
+ if(l.some(x=>x.ins)&&l.some(x=>!x.ins)){const q=!cur.ins;if(q)S.vlm=vkey(cur);else S.vli=vkey(cur);   /* '사이에 넣기' 영상 번갈아 재생 (서버 vPick과 같은 규칙) */
+  const want=ok.some(x=>!!x.ins===q)?q:!q,at=want?S.vli:S.vlm,g=l.filter(x=>!!x.ins===want),gi=g.findIndex(x=>vkey(x)===at);let k=gi;
+  if(!want&&S.config.videoOrder==='random'){const c=ok.filter(x=>!x.ins&&vkey(x)!==at);k=c.length?g.indexOf(c[Math.floor(Math.random()*c.length)]):gi}
+  else for(let n=0;n<g.length;n++){k=(k+1)%g.length;if(ok.includes(g[k]))break}
+  S.vidx=l.indexOf(g[Math.max(0,k)]);vPlay();return}
+ if(S.config.videoOrder==='random'){const c=ok.filter(x=>x!==cur);S.vidx=l.indexOf(c.length?c[Math.floor(Math.random()*c.length)]:ok[0])}
+ else for(let n=0;n<l.length;n++){S.vidx=(S.vidx+1)%l.length;if(ok.includes(l[S.vidx]))break}
+ vPlay()}
 function vMsg(t){const e=$('#vempty');if(!e)return;S.vErr=!!t;e.textContent=t||'동영상이 등록되지 않았습니다';e.hidden=!t&&!!(S.vlist||[]).length}
-function vPlay(off){off=Number(off)>0?Number(off):0;const v=$('#vid'),yw=$('#ytwrap');if(!v)return;const l=S.vlist||[];clearTimeout(S.vRetry);S.ytTry=0;vMsg('');
+function vPlay(off){off=Number(off)>0?Number(off):0;const v=$('#vid'),yw=$('#ytwrap');if(!v)return;const l=S.vlist||[];clearTimeout(S.vRetry);clearTimeout(S.vStallT);S.ytTry=0;vMsg('');
  if(!l.length){S.vcur='';v.removeAttribute('src');yw.hidden=true;try{S.ytp&&S.ytp.stopVideo&&S.ytp.stopVideo()}catch(e){}return}
  let it=l[S.vidx%l.length];
- if(it.yt&&S.ytDown&&NOW()-S.ytDown<60000&&l.some(x=>x.src)){while(!l[S.vidx%l.length].src)S.vidx=(S.vidx+1)%l.length;it=l[S.vidx]}
+ if(it.yt&&S.ytDown&&NOW()-S.ytDown<60000&&l.some(x=>x.src&&vCan(x))){while(!(l[S.vidx%l.length].src&&vCan(l[S.vidx%l.length])))S.vidx=(S.vidx+1)%l.length;it=l[S.vidx]}
  S.vcur=vkey(it);S.vStart=NOW()-off*1000;
- if(it.src){yw.hidden=true;try{S.ytp&&S.ytp.pauseVideo&&S.ytp.pauseVideo()}catch(e){}v.hidden=false;v.loop=l.length===1&&!vSyncOn();v.src=it.src;
-  if(off>0){const go=()=>{try{const d=v.duration;v.currentTime=d>0?Math.min(off,Math.max(0,d-0.5)):off}catch(e){}};if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true})}
+ if(it.src){yw.hidden=true;try{S.ytp&&S.ytp.pauseVideo&&S.ytp.pauseVideo()}catch(e){}v.hidden=false;v.loop=l.length===1&&!vSyncOn();v.dataset.u=it.src;v.dataset.k=it.k;v.dataset.alt='';v.src=OFFV.m[it.src]||it.src;vStall();
+  if(off>0){const go=()=>{if(v.dataset.k!==it.k)return;try{const d=v.duration;v.currentTime=d>0?Math.min(off,Math.max(0,d-0.5)):off}catch(e){}};if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true})}
   v.play().catch(()=>{});return}
  v.pause();v.removeAttribute('src');v.hidden=true;yw.hidden=false;const gen=S.vGen=(S.vGen||0)+1;
  loadYT().then(()=>{S.ytDown=0;if(gen!==S.vGen)return;
   if(S.ytp&&S.ytp.loadVideoById){S.ytp.mute();S.ytp.loadVideoById({videoId:it.yt,startSeconds:off});setTimeout(ytVol,600);setTimeout(ytNoCC,1500);return}
   S.ytp=new YT.Player('yt',{width:'100%',height:'100%',videoId:it.yt,playerVars:{start:Math.floor(off),autoplay:1,mute:1,controls:0,cc_load_policy:0,disablekb:1,fs:0,rel:0,iv_load_policy:3,playsinline:1,origin:location.origin},
-   events:{onReady:e=>{e.target.mute();e.target.playVideo();ytNoCC();setTimeout(ytVol,600)},onStateChange:e=>{if(e.data===1)ytNoCC();if(e.data===0)vNext();else if(e.data===2&&!S.vErr){setTimeout(()=>{try{if(S.ytp.getPlayerState()===2){if(window.TODApp){S.ytp.playVideo();return}S.ytp.mute();S.volBlocked=!S.vol.m&&!!S.vol.v;volUI();S.ytp.playVideo()}}catch(x){}},800)}},onError:()=>{vMsg('이 유튜브 영상은 재생할 수 없습니다 (퍼가기 금지 또는 삭제)');S.vRetry=setTimeout(()=>{if((S.vlist||[]).length>1)vNext('err');else vMsg('이 유튜브 영상은 재생할 수 없습니다 (퍼가기 금지 또는 삭제)')},4000)}}})})
+   events:{onReady:e=>{e.target.mute();if(ytHid()){ytQuiet();return}e.target.playVideo();ytNoCC();setTimeout(ytVol,600)},onStateChange:e=>{if(ytHid()){if(e.data===1||e.data===3)ytQuiet();return}if(e.data===1)ytNoCC();if(e.data===0)vNext();else if(e.data===2&&!S.vErr){setTimeout(()=>{try{if(!ytHid()&&S.ytp.getPlayerState()===2){if(window.TODApp){S.ytp.playVideo();return}S.ytp.mute();S.volBlocked=!S.vol.m&&!!S.vol.v;volUI();S.ytp.playVideo()}}catch(x){}},800)}},onError:()=>{if(ytHid())return;vMsg('이 유튜브 영상은 재생할 수 없습니다 (퍼가기 금지 또는 삭제)');S.vRetry=setTimeout(()=>{if((S.vlist||[]).length>1)vNext('err');else vMsg('이 유튜브 영상은 재생할 수 없습니다 (퍼가기 금지 또는 삭제)')},4000)}}})})
  .catch(()=>{S.ytDown=NOW();vMsg('유튜브에 연결할 수 없습니다 (태블릿 인터넷 확인)');S.vRetry=setTimeout(()=>{if((S.vlist||[]).length>1)vNext();else vPlay()},l.length>1?3000:30000)})}
 function customerShell(){
  document.documentElement.classList.add('cx');
@@ -905,7 +936,7 @@ function customerShell(){
  const v=$('#vid');
  v.addEventListener('loadedmetadata',()=>applyVol());loadVol();volUI();
  v.addEventListener('ended',()=>vNext());
- v.addEventListener('error',()=>{if(v.getAttribute('src'))setTimeout(()=>vNext('err'),3000)});
+ v.addEventListener('error',()=>{const c=v.getAttribute('src');if(!c||vAlt())return;setTimeout(()=>{if(v.getAttribute('src')===c)vNext('err')},3000)});
  clearInterval(S.vDriftT);S.vDriftT=setInterval(vDrift,10000);
  customerParts();onlineUI();
 }
@@ -933,7 +964,7 @@ function customerParts(){
   else{const rest=items.filter(m=>!subs.includes(m.sub));html=bar+subs.map(sb=>`<h3 class="gsec">${esc(sb)}</h3>`+items.filter(m=>m.sub===sb).map(card).join('')).join('')+(rest.length?'<h3 class="gsec">기타</h3>'+rest.map(card).join(''):'')}}
  $('#cgrid').innerHTML=html;
  renderCart();
- const list=S.localVid?[{src:S.localVid,k:'local'}]:vids().map(x=>x.yt?{yt:x.yt,k:x.yt}:{src:blob(x.id),k:x.id});const sig=JSON.stringify(list);const v=$('#vid');
+ const list=S.localVid?[{src:S.localVid,k:'local'}]:vids().map(x=>({...(x.yt?{yt:x.yt,k:x.yt}:{src:blob(x.id),k:x.id}),...(x.ins===true?{ins:1}:{})}));const sig=JSON.stringify(list);const v=$('#vid');
  if(v&&v.dataset.sig!==sig){v.dataset.sig=sig;S.vlist=list;
   const i=S.vcur?list.findIndex(x=>vkey(x)===S.vcur):-1;
   if(i>=0&&!S.vErr){S.vidx=i;vSync()}
@@ -1192,7 +1223,8 @@ function decModal(){const d=S.mctx.d;
 /* 설정 */
 function vSettings(){const c=S.config;const t=me()||{};
  return `<div class="bar"><h2>설정</h2></div><div class="two">
- <div class="setpair"><div class="panel"><h3>고객 화면 동영상 (재생 목록)</h3>${(()=>{const vs=vids();const tot=vs.reduce((s,x)=>s+(x.size||0),0);return vs.length?`<div class="review vlbox"><ul>${vs.map((x,i)=>`<li><span><b title="${esc(x.name||'')}">${i+1}. ${x.yt?'<span class="tag">유튜브</span> ':''}${esc(x.name||(x.yt?x.yt:'영상'))}</b><small>${x.yt?'youtu.be/'+esc(x.yt):MB(x.size)}</small></span><span class="catrow"><button class="btn sm ghost" data-act="vup" data-i="${i}" aria-label="앞으로">▲</button><button class="btn sm ghost" data-act="vdn" data-i="${i}" aria-label="뒤로">▼</button></span><button class="btn sm ghost" data-act="vdel" data-i="${i}">빼기</button></li>`).join('')}</ul></div><span class="fine">${vs.length}개 · 합계 ${MB(tot)}${vs.length>5?' · 목록 위에서 마우스 휠로 넘겨 보세요':''} · 끝나면 다음 영상으로 이어서 재생하고, 마지막 다음엔 처음부터 반복</span>`:'<span class="fine">등록된 동영상이 없습니다. 틀어 둘 영상 파일 '+NEED+'</span>'})()}
+ <div class="setpair"><div class="panel"><h3>고객 화면 동영상 (재생 목록)</h3>${(()=>{const vs=vids();const tot=vs.reduce((s,x)=>s+(x.size||0),0);return vs.length?`<div class="review vlbox"><ul>${vs.map((x,i)=>`<li><span><b title="${esc(x.name||'')}">${i+1}. ${x.ins?'<span class="tag vins">사이</span> ':''}${x.yt?'<span class="tag">유튜브</span> ':''}${esc(x.name||(x.yt?x.yt:'영상'))}</b><small>${x.yt?'youtu.be/'+esc(x.yt):MB(x.size)}</small></span><span class="catrow"><button class="btn sm ghost" data-act="vup" data-i="${i}" aria-label="앞으로">▲</button><button class="btn sm ghost" data-act="vdn" data-i="${i}" aria-label="뒤로">▼</button></span><button class="btn sm ${x.ins?'vinson':'ghost'}" data-act="vins" data-i="${i}" aria-pressed="${!!x.ins}">${x.ins?'✓ 넣는 중':'사이에 넣기'}</button><button class="btn sm ghost" data-act="vdel" data-i="${i}">빼기</button></li>`).join('')}</ul></div><span class="fine">${vs.length}개 · 합계 ${MB(tot)}${vs.length>5?' · 목록 위에서 마우스 휠로 넘겨 보세요':''} · 끝나면 다음 영상으로 이어서 재생하고, 마지막 다음엔 처음부터 반복</span>`:'<span class="fine">등록된 동영상이 없습니다. 틀어 둘 영상 파일 '+NEED+'</span>'})()}
+ ${vMixInfo()}
  <label class="form"><span>재생 순서 (주문용 태블릿 6대는 항상 같은 영상을 같은 장면으로 함께 봅니다)</span><select id="vOrd"><option value="seq"${c.videoOrder!=='random'?' selected':''}>차례대로 (위 목록 순서)</option><option value="random"${c.videoOrder==='random'?' selected':''}>무작위 (6대가 같은 순서로)</option></select></label>
  <div class="catrow">${S.assets?'<label class="btn">동영상 파일 추가<input type="file" accept="video/mp4,video/webm" data-up="video" multiple hidden></label>':'<span class="fine">이 계정은 올리기 권한이 없습니다</span>'}</div>
  <div class="catrow"><input id="ytUrl" placeholder="유튜브 링크 붙여넣기 (youtube.com/watch?v=… 또는 youtu.be/…)" style="flex:1 1 260px"><button class="btn ghost" data-act="ytadd">유튜브 추가</button></div>
@@ -1380,7 +1412,7 @@ async function act(a,d,b){const c=S.mctx;
    if(Array.isArray(k.closedSlides)&&k.closedSlides.length){const out=[];for(const x of k.closedSlides.slice(0,SL_MAX)){if(!x||typeof x.img!=='string'||!x.img.startsWith('data:image/'))continue;try{const bl=d2b(x.img);const r=await S.assets.upload(bl,{type:bl.type||'image/jpeg'});const dk=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v:'';out.push({id:r.id,on:x.on!==false,from:dk(x.from),to:dk(x.to),name:String(x.name||'').slice(0,60),...(x.keep===true&&out.filter(y=>y.keep).length<KEEP_MAX?{keep:true}:{})})}catch(e){}}if(out.length)extra.closedSlides=out}
    if(k.printer&&typeof k.printer==='object'){const pc={...k.printer};const cur=S.config.printer||{};if(!/^COM\d/i.test(String(pc.port||''))&&cur.port)pc.port=cur.port;extra.printer=pc}
    if(typeof k.closedImg==='string'&&k.closedImg.startsWith('data:image/')){try{const b=d2b(k.closedImg);const r=await S.assets.upload(b,{type:b.type||'image/jpeg'});extra.closedImg=r.id}catch(x){}}
-   if(Array.isArray(k.youtube)&&k.youtube.length){const cur=vids();const add=k.youtube.filter(v=>v&&okYt(v.yt)&&!cur.some(x=>x.yt===v.yt)).map(v=>({yt:v.yt,name:String(v.name||'')}));if(add.length)extra.videos=[...cur,...add],extra.videoId=undefined,extra.videoName=undefined,extra.videoSize=undefined}
+   if(Array.isArray(k.youtube)&&k.youtube.length){const cur=vids();const add=k.youtube.filter(v=>v&&okYt(v.yt)&&!cur.some(x=>x.yt===v.yt)).map(v=>({yt:v.yt,name:String(v.name||''),...(v.ins===true?{ins:true}:{})}));if(add.length)extra.videos=[...cur,...add],extra.videoId=undefined,extra.videoName=undefined,extra.videoSize=undefined}
    if(Array.isArray(d.categories)&&d.categories.length){const src=d.categories.filter(x=>typeof x==='string');cats0.sort((a,b)=>{const ia=src.indexOf(a),ib=src.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)})}
    if(d.subcats&&typeof d.subcats==='object')for(const [kk,v] of Object.entries(d.subcats)){if(!Array.isArray(v)||!sc[kk])continue;sc[kk].sort((a,b)=>{const ia=v.indexOf(a),ib=v.indexOf(b);return (ia<0?999:ia)-(ib<0?999:ib)})}
    if(Array.isArray(d.tablets))for(const t of d.tablets){if(!t||!/^[A-Za-z0-9_-]{1,40}$/.test(String(t.id||'')))continue;const f={no:Number(t.no)||0,name:String(t.name||''),role:t.role==='counter'?'counter':'customer',place:String(t.place||''),model:String(t.model||''),note:String(t.note||''),voiceName:String(t.voiceName||''),testMode:!!t.testMode};try{const ex=S.tablets.find(x=>x.id===t.id);if(ex)await S.db.doc('tablets/'+t.id).update(f);else await S.db.doc('tablets/'+t.id).set(f)}catch(x){}}}
@@ -1415,6 +1447,7 @@ async function act(a,d,b){const c=S.mctx;
  case 'vdel':{if(!armed(b))return;const vs=vids();const x=vs.splice(+d.i,1)[0];if(x&&await saveVids(vs)&&S.assets&&x.id){S.assets.delete(x.id).then(loadUsage).catch(()=>{})}break}
  case 'ytadd':{const el=$('#ytUrl');const id=ytId(el.value);if(!id)return toast('유튜브 영상 링크를 확인해 주세요','bad');if(vids().some(x=>x.yt===id))return toast('이미 목록에 있는 영상입니다');let name='';try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));if(r.ok)name=String((await r.json()).title||'').slice(0,120)}catch(e){}
   if(await saveVids([...vids(),{yt:id,name}])){el.value='';toast('유튜브 영상을 추가했습니다. 모든 주문용 태블릿에 적용됩니다','ok')}break}
+ case 'vins':{const vs=vids().map(x=>({...x}));const x=vs[+d.i];if(!x)return;if(x.ins)delete x.ins;else x.ins=true;if(await saveVids(vs))toast(x.ins?'다른 영상이 한 편 끝날 때마다 이 영상이 나옵니다':'사이에 넣기를 껐습니다','ok');break}
  case 'vup':case 'vdn':{const vs=vids();const i=+d.i,j=a==='vup'?i-1:i+1;if(j<0||j>=vs.length)return;[vs[i],vs[j]]=[vs[j],vs[i]];await saveVids(vs);break}
  case 'testclear':{if(!armed(b))return;const ts=S.orders.filter(o=>o.test);for(const o of ts)await w('orders/'+o.id,r=>r.delete());toast('테스트 주문 '+ts.length+'건을 지웠습니다','ok');break}
  }}
