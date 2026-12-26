@@ -1,0 +1,81 @@
+/*SN-START 신년 테마 (html.sn 일 때만 적용) */
+html.sn-newyear{--s-pin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24' %3E%3Cpath d='M5 22V3' stroke='%230b4532' stroke-width='2.400' stroke-linecap='round'/%3E%3Cpath d='M6 3L18 7.500 6 12z' fill='%230b4532'/%3E%3Cpath d='M1 22h9' stroke='%230b4532' stroke-width='2.400' stroke-linecap='round'/%3E%3C/svg%3E")}
+/* --- 카운터 공통 --- */
+html.sn.kx .khead .leafdeco{display:none}
+html.sn.kx .khead{min-height:112px;align-content:flex-start;padding:15px max(3vw,18px) 40px clamp(120px,10vw,190px);border-bottom:0;box-shadow:none}
+html.sn.kx .ctr{position:relative;z-index:1}
+html.sn.kx::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:0;pointer-events:none}
+html.sn.kx .khead::before,html.sn.kx .khead::after{content:'';position:absolute;pointer-events:none;z-index:0}
+html.sn.kx .khead>*{position:relative;z-index:1}
+html.sn.kx.night::after{opacity:.16}
+/* 탭 줄 오른쪽 빈 자리에 그림 */
+html.sn.kx .ktabs::before,html.sn.kx .ktabs::after{position:absolute;top:0;bottom:0;right:max(3vw,18px);width:190px;pointer-events:none}
+@media(max-width:1000px){html.sn.kx .ktabs::before,html.sn.kx .ktabs::after{display:none}}
+html.sn.kx.night .ktabs::before{opacity:.8}
+html.sn.kx #xsnow{z-index:0}
+/* --- 신년(사장님 시안): 남색 밤하늘 · 금색 불꽃 · 설경 골프장. 그림은 /season/*.webp --- */
+html.sn-newyear.kx:not(.night){--turf:#0b4532;--gold2:#e2c99c;--line:#eadccb}
+html.sn-newyear.kx .khead{color:#fff;min-height:142px;padding:17px max(3vw,18px) 66px clamp(118px,9vw,160px);background:url(/season/nyfire.webp?v=1) no-repeat left 0 top 0/116px auto,url(/season/nywave.webp?v=1) no-repeat right 0 bottom 22px/auto 104px,linear-gradient(180deg,#0f1b3a,#16244a)}
+html.sn-newyear.kx .khead .kname{color:#fbf1da;text-shadow:0 1px 3px #0008}html.sn-newyear.kx .khead h1 small{color:#e9dfc8;border-left-color:#e2c27a88}html.sn-newyear.kx .khead h1 .emb{color:#f0cf86}
+html.sn-newyear.kx .khead .pill{border-color:#e2c27a;box-shadow:0 2px 8px #0005}html.sn-newyear.kx:not(.night) .khead .pill{background:#fdf6ea}html.sn-newyear.kx.night .khead .pill{background:#1b2744;color:#f3ead6}
+html.sn-newyear.kx .khead .btn.snd-on{border:1.5px solid #e2c27a!important;background:linear-gradient(180deg,#0f5a41,#0a3f2d)!important}
+html.sn-newyear.kx button.opsw{border-color:#e2c27a!important}html.sn-newyear.kx:not(.night) button.opsw{background:#fdf6ea}html.sn-newyear.kx button.opsw.is-open .so{background:linear-gradient(180deg,#0f6447,#0a4733)}
+html.sn-newyear.kx .ktabs{top:6px;margin:-46px max(1.2vw,10px) 0;padding:11px 20px;border:1px solid #ecd9b8;border-radius:40px;background:#fdf5ec;box-shadow:0 10px 24px -12px #2a1c0a80;backdrop-filter:none}
+html.sn-newyear.kx .calls:not([hidden])+.ktabs{margin-top:12px}
+html.sn-newyear.kx .ktabs button{position:relative;color:#2a1c12}html.sn-newyear.kx .ktabs button svg{color:#8a6414}
+html.sn-newyear.kx .ktabs button.on{background:linear-gradient(180deg,#0f5a41,#0a3f2d);color:#fff}html.sn-newyear.kx .ktabs button.on svg{color:#fff}
+html.sn-newyear.kx .ktabs button+button:not(.on)::before{content:'';position:absolute;left:-4px;top:24%;bottom:24%;width:1px;background:#e6d5bb}html.sn-newyear.kx .ktabs button.on+button::before{display:none}
+html.sn-newyear.kx .ktabs::before{content:'';right:34px;width:225px;top:5px;bottom:5px;background:url(/season/nyhl.webp?v=1) no-repeat right center/auto 100%}
+@media(min-height:860px){html.sn-newyear.kx.quiet .ktabs::before{display:none}}
+html.sn-newyear.kx:not(.night) body{background:linear-gradient(180deg,#f9f0e8,#fcf4ea 60%,#fdf1e2) fixed}
+html.sn-newyear.kx::after{height:20.86vw;background:url(/season/nyscene.webp?v=1) no-repeat center bottom/100% auto}
+html.sn-newyear.kx::before{content:none;position:fixed;right:3.4vw;bottom:14.4vw;width:min(20vw,330px);aspect-ratio:480/300;z-index:1;pointer-events:none;background:url(/season/nyhf.webp?v=1) no-repeat center top/100% auto,url(/season/nygreet.webp?v=1) no-repeat center bottom/88% auto}
+@media(min-height:860px){html.sn-newyear.kx.quiet::before{content:''}}
+html.sn-newyear.kx .col:not(.col-done){background:#fbf0e5e8;border-color:#e6d3b6}html.sn-newyear.kx:not(.night) .col.col-done{background:#e4f4eaee!important;border-color:#a9d9bf!important}
+html.sn-newyear.kx .panel .btn:not(.ghost):not(.bad),html.sn-newyear.kx .bar .btn:not(.ghost):not(.bad),html.sn-newyear.kx .sheet .btn:not(.ghost):not(.bad),html.sn-newyear.kx .ticket.st-accepted .btn.big,html.sn-newyear.kx .ticket.st-done .btn.big{background:linear-gradient(180deg,#0f5a41,#0a3f2d)}
+html.sn-newyear.kx .kpi.main{background:linear-gradient(160deg,#1a2a55,#0f1b3a)}
+html.sn-newyear.kx.night .ktabs{background:#141d2e;border-color:#3d4a68}html.sn-newyear.kx.night .ktabs button{color:#e6e0d0}html.sn-newyear.kx.night .ktabs button svg{color:#d9b978}html.sn-newyear.kx.night .ktabs button+button:not(.on)::before{background:#33405c}
+html.sn-newyear.kx.night .ktabs::before{background-image:url(/season/nyhd.webp?v=1);opacity:1}
+html.sn-newyear.kx.night body{background:#0e1424}html.sn-newyear.kx.night::before{background-image:url(/season/nyhd.webp?v=1)}html.sn-newyear.kx.night::after{opacity:.22}
+html.sn-newyear.kx.night .col:not(.col-done){background:#151d2de8;border-color:#2b3650}
+/* 해가 바뀌어 2027 그림이 안 맞을 때는 글자로 */
+html.sn-newyear:not(.y27) .ktabs::before,html.sn-newyear:not(.y27)::before{background:none!important}
+html.sn-newyear.kx:not(.y27) .ktabs::before{content:var(--yr);font:italic 700 34px/54px Georgia,"Noto Serif KR",serif;color:#a87a22;text-align:right}
+/* 손님 화면 */
+html.sn.sn-newyear.cx{--turf:#0b4532;--gold2:#e2c99c}
+html.sn.sn-newyear.cx .cust .cpanel{background:url(/season/nyscene.webp?v=1) no-repeat right 0 bottom 0/150% auto,linear-gradient(180deg,#f9f0e8,#fdf3e8)}
+html.sn.sn-newyear.cx .cpanel::before{display:none}
+html.sn.sn-newyear.cx .chead{margin:0;border:0;color:#fff;padding:.75em 1.4em 2.5em 1.5em;background:url(/season/nyfire.webp?v=1) no-repeat left -34px top -14px/7.2em auto,url(/season/nywave.webp?v=1) no-repeat right -17em bottom .9em/auto 6.4em,linear-gradient(180deg,#0f1b3a,#16244a)}
+html.sn.sn-newyear.cx .chead::before,html.sn.sn-newyear.cx .chead::after{content:'';display:block}
+html.sn.sn-newyear.cx .chead::before{display:none}
+html.sn.sn-newyear.cx .chead::after{grid-area:hny;justify-self:end;width:11.5em;height:2.77em;background:url(/season/nyhd.webp?v=1) no-repeat right center/contain}
+html.sn.sn-newyear.cx:not(.y27) .chead::after{background:none;content:var(--yr);font:italic 700 2.2em/1.2 Georgia,"Noto Serif KR",serif;color:#f0cf86;text-align:right;width:auto}
+html.sn.sn-newyear.cx .chead{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"logo left right hny"}
+html.sn.sn-newyear.cx .logo{grid-area:logo;display:flex;flex-direction:row;gap:.5em;padding:0 0 0 2.2em}html.sn.sn-newyear.cx .cleft{grid-area:left;padding-left:.4em;overflow:visible}html.sn.sn-newyear.cx .cright{grid-area:right;justify-self:end}
+html.sn.sn-newyear.cx .logo .emb{color:#f0cf86;width:1.9em}html.sn.sn-newyear.cx .lname{color:#fbf1da;font-size:1.5em;text-shadow:0 1px 3px #0008}html.sn.sn-newyear.cx .lorn{display:none}
+html.sn.sn-newyear.cx #cstore,html.sn.sn-newyear.cx .csep{display:none}
+html.sn.sn-newyear.cx .ctitle{display:inline-flex;align-items:center;gap:.4em;background:#fdf6ea;color:#2a1c12;border:1.5px solid #e2c27a;border-radius:999px;padding:.3em 1em;font-size:1.12em;box-shadow:0 2px 8px #0005}
+html.sn.sn-newyear.cx .ctitle::before{content:'';width:1em;height:1.15em;background:var(--s-pin) no-repeat center/contain}
+html.sn.sn-newyear.cx .conn{color:#f3ead6}html.sn.sn-newyear.cx .chead .hbtn{background:#fdf6ea;border-color:#e2c27a}
+html.sn.sn-newyear.cx .cbody{margin-top:-1.75em;grid-template-rows:auto minmax(0,1fr);padding-bottom:6vw}
+html.sn.sn-newyear.cx .cats{grid-column:1/-1;margin:0 0 .75em;padding:.4em .7em;border:1px solid #ecd9b8;border-radius:999px;background:#fdf5ec;box-shadow:0 10px 22px -12px #2a1c0a80;flex:none}
+html.sn.sn-newyear.cx .cats button{flex:1 0 auto;justify-content:center;color:#2a1c12}html.sn.sn-newyear.cx .cats button svg{color:#8a6414}html.sn.sn-newyear.cx .cats button.on{background:linear-gradient(180deg,#0f5a41,#0a3f2d);color:#fff}html.sn.sn-newyear.cx .cats button.on svg{color:#fff}
+html.sn.sn-newyear.cx .cart{grid-row:2;margin-top:.15em;margin-bottom:5vw;border-color:#e2c99c;background:#fdf6ee}html.sn.sn-newyear.cx .carth svg{color:#8a6414}
+html.sn.sn-newyear.cx .mcard{background:#fdf6ee;border-color:#e6d3b6}html.sn.sn-newyear.cx .mcard .mp{color:#8a5f10}
+html.sn.sn-newyear.cx .mcard .plus{border:0;border-radius:.62em;background:linear-gradient(180deg,#0f5a41,#0a3f2d);color:#fff;width:2.1em}
+html.sn.sn-newyear.cx .cta{border-radius:.95em;background:linear-gradient(180deg,#0f5a41,#0a3f2d)}
+html.sn.sn-newyear.cx .cpanel::after{content:'';left:auto;right:7.2vw;top:auto;bottom:calc(var(--callh,0px) + 7vw);width:25vw;aspect-ratio:458/64;background:url(/season/nygreet.webp?v=1) no-repeat center/contain}
+@media (max-aspect-ratio:4/5){html.sn.sn-newyear.cx .chead{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"logo hny" "left right";row-gap:.55em}html.sn.sn-newyear.cx .logo{justify-self:start}html.sn.sn-newyear.cx .lname{font-size:1.6em}html.sn.sn-newyear.cx .cleft{padding-left:2.2em}}
+@media (min-aspect-ratio:4/3){html.sn.sn-newyear.cx .cust .cpanel{background-size:100% auto,auto;background-position:right 0 bottom -2vw,0 0}html.sn.sn-newyear.cx .cbody{padding-bottom:3.6vw}html.sn.sn-newyear.cx .cart{margin-bottom:3.4vw}html.sn.sn-newyear.cx .chead{background-position:left -34px top -14px,right -17em bottom .9em,0 0}html.sn.sn-newyear.cx .cpanel::after{width:17vw;right:9vw;bottom:calc(var(--callh,0px) + 4.2vw)}}
+/* --- 손님 화면: 사진·글자 위에는 얹지 않고 가장자리에만 --- */
+html.sn.cx .leafdeco{display:none}
+html.sn.cx .cbody{padding-bottom:calc(1.1em + 38px)}
+html.sn.cx .cpanel::before{content:'';position:absolute;left:0;right:0;top:0;height:9px;z-index:3;pointer-events:none}
+html.sn.cx .cpanel::after{content:'';position:absolute;left:0;top:0;z-index:3;pointer-events:none}
+/* --- 날리는 효과(선택): 금가루 --- */
+#xsnow{position:fixed;left:0;right:0;top:0;bottom:0;z-index:6;pointer-events:none;overflow:hidden}
+html.cx #xsnow{bottom:var(--vidh,40vh)}
+#xsnow i{position:absolute;top:-18px;opacity:.75;will-change:transform;animation:sfall linear infinite}
+@keyframes sfall{to{transform:translate3d(var(--dx,20px),114vh,0) rotate(320deg)}}
+@media (prefers-reduced-motion:reduce){#xsnow{display:none}}
+/*SN-END*/
