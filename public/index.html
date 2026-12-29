@@ -655,12 +655,14 @@ const slLive=(x,t)=>x.on!==false&&(!x.from||x.from<=t)&&(!x.to||x.to>=t);
 const KEEP_MAX=10;
 const keepN=()=>slides().filter(x=>x.keep===true).length;
 const upNow=()=>{try{return isUp()}catch(e){return true}};
-function slidesActive(){const t=dkey();let l=slides().filter(x=>slLive(x,t));if(keepN()&&!upNow())l=l.filter(x=>x.keep===true);return l.map(x=>blob(x.id)).filter(Boolean)}
+/* 태블릿에 저장할 사진: 오늘 쓰는 사진 중 체크한 것. 체크한 게 없거나 기간이 지났으면 오늘 쓰는 사진 앞에서 10장을 알아서 저장 */
+function keepSet(){const t=dkey(),l=slides().filter(x=>slLive(x,t)),k=l.filter(x=>x.keep===true);return new Set((k.length?k:l).slice(0,KEEP_MAX).map(x=>x.id))}
+function slidesActive(){const t=dkey();let l=slides().filter(x=>slLive(x,t));if(!upNow()){const k=keepSet();l=l.filter(x=>k.has(x.id))}return l.map(x=>blob(x.id)).filter(Boolean)}
 /* 태블릿에 저장: 체크한 사진(최대 10장)과 기본 그림을 주문용 태블릿이 미리 받아 메모리에 보관 → 서버 컴퓨터가 꺼져도 계속 나옴 */
 const OFFC={m:{},bad:{},run:false};
 const offUrl=u=>OFFC.m[u]||u;
 async function offSync(){if(!window.TOD_API||OFFC.run)return;
- const want=new Set();slides().forEach(x=>{if(x.keep===true){const u=blob(x.id);if(u)want.add(u)}});const d=closedSrc();if(d)want.add(d);
+ const want=new Set();keepSet().forEach(id=>{const u=blob(id);if(u)want.add(u)});const d=closedSrc();if(d)want.add(d);
  Object.keys(OFFC.m).forEach(u=>{if(!want.has(u)){try{URL.revokeObjectURL(OFFC.m[u])}catch(e){}delete OFFC.m[u]}});
  const todo=[...want].filter(u=>!OFFC.m[u]&&!(OFFC.bad[u]&&Date.now()-OFFC.bad[u]<60000));if(!todo.length||!upNow())return;
  OFFC.run=true;try{for(const u of todo){try{const r=await fetch(u);if(!r.ok)throw 0;OFFC.m[u]=URL.createObjectURL(await r.blob());delete OFFC.bad[u]}catch(e){OFFC.bad[u]=Date.now()}if(!upNow())break}}finally{OFFC.run=false}}
@@ -669,13 +671,20 @@ function permFor(n,c){const p=seedPerm(n,c);if(n>2){const q=seedPerm(n,c-1);if(p
 function slideAt(list,slot){const n=list.length;if(!n)return '';if(n===1)return list[0];if(S.config.closedOrder==='seq'||n===2)return list[((slot%n)+n)%n];return list[permFor(n,Math.floor(slot/n))[slot%n]]}
 const slSlot=()=>Math.floor((typeof NOW==='function'?NOW():Date.now())/(slInt()*60000));
 function closedCur(){const l=slidesActive();return l.length?slideAt(l,slSlot()):closedSrc()}
-function closedUI(){const ov=$('#closedov');if(!ov)return;const shut=!isOpen();ov.hidden=!shut;if(!shut)return;const src=offUrl(closedCur()),im=$('#closedimg'),tx=$('#closedtxt'),bg=$('#closedbg');
- if(!src){im.hidden=true;tx.hidden=false;bg.style.backgroundImage='';im.dataset.want='';return}
- if(im.dataset.want!==src){im.dataset.want=src;
-  const show=()=>{if(im.dataset.want!==src)return;im.onerror=()=>{if(im.dataset.want!==src)return;im.hidden=true;tx.hidden=false;bg.style.backgroundImage=''};
-   im.onload=()=>{if(im.dataset.want!==src)return;im.hidden=false;tx.hidden=true;bg.style.backgroundImage='url("'+src+'")';setTimeout(()=>{im.style.opacity='1';bg.style.opacity='1'},30)};im.setAttribute('src',src)};
-  if(!im.hidden&&im.getAttribute('src')){im.style.opacity='0';bg.style.opacity='0';setTimeout(show,700)}else show()}
- const l=slidesActive();if(l.length>1){try{const nx=new Image();nx.src=offUrl(slideAt(l,slSlot()+1))}catch(e){}}}
+/* 준비 중 사진 고르기: 받을 수 없는 사진이면 태블릿에 저장된 사진 → 기본 그림. 글자는 아무 그림도 없을 때만 */
+const CLB={}; /* 받기에 실패한 사진(30초 동안 건너뜀) */
+const clOk=u=>!(CLB[u]&&Date.now()-CLB[u]<30000);
+function closedPick(){const c=closedCur(),sv=u=>!!OFFC.m[u];if(c&&(sv(c)||clOk(c)))return c;
+ const l=slidesActive().filter(sv);if(l.length)return slideAt(l,slSlot());const d=closedSrc();return d&&(sv(d)||clOk(d))?d:''}
+function closedUI(){const ov=$('#closedov');if(!ov)return;const shut=!isOpen();ov.hidden=!shut;if(!shut)return;const u=closedPick(),src=u?offUrl(u):'',im=$('#closedimg'),tx=$('#closedtxt'),bg=$('#closedbg');
+ if(!src){if(!im.dataset.shown){im.hidden=true;tx.hidden=false}return}   /* 보여 줄 새 사진이 없으면 보던 사진을 그대로 */
+ if(im.dataset.shown===src||im.dataset.want===src)return;im.dataset.want=src;
+ /* 다 받은 뒤에만 바꿔 보여 줌. 실패하거나 10초 넘게 안 오면(서버 전원이 나간 경우) 저장된 사진으로 */
+ const p=new Image();let end=false;const fail=()=>{if(end)return;end=true;clearTimeout(tm);CLB[u]=Date.now();if(OFFC.m[u]===src){try{URL.revokeObjectURL(src)}catch(e){}delete OFFC.m[u]}if(im.dataset.want===src){im.dataset.want='';closedUI()}},tm=setTimeout(fail,10000);
+ p.onerror=fail;p.onload=()=>{if(end)return;end=true;clearTimeout(tm);delete CLB[u];if(im.dataset.want!==src)return;
+  const show=()=>{if(im.dataset.want!==src)return;im.setAttribute('src',src);bg.style.backgroundImage='url("'+src+'")';im.hidden=false;tx.hidden=true;im.dataset.shown=src;im.dataset.want='';setTimeout(()=>{im.style.opacity='1';bg.style.opacity='1'},30)};
+  if(im.dataset.shown){im.style.opacity='0';bg.style.opacity='0';setTimeout(show,700)}else show()};p.src=src;
+ const l=slidesActive();if(l.length>1&&upNow()){try{const nx=new Image();nx.src=offUrl(slideAt(l,slSlot()+1))}catch(e){}}}
 /* 안내영상(올린 파일)은 주문용 태블릿이 미리 받아 둠(합계 100MB까지) → 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 계속 나옴 */
 const INS_MAX=100*1048576,OFFV={m:{},z:{},bad:{},run:false};
 function insKeep(){let t=0;const a=[];for(const x of vids()){if(x.ins!==true||!okId(x.id))continue;const z=Number(x.size)||0;if(t+z>INS_MAX)continue;t+=z;a.push(x.id)}return a}
@@ -1380,7 +1389,7 @@ function vSettings(){const c=S.config;const t=me()||{};
   <div class="sldate">기간 <input type="date" data-sl="from" data-i="${i}" value="${esc(x.from||'')}"> ~ <input type="date" data-sl="to" data-i="${i}" value="${esc(x.to||'')}"> <span class="fine">(비우면 항상)</span></div></div>
   <div class="slbtn"><button class="btn sm ghost" data-act="slup" data-i="${i}"${i?'':' disabled'}>▲</button><button class="btn sm ghost" data-act="sldn" data-i="${i}"${i<sl.length-1?'':' disabled'}>▼</button><button class="btn sm ghost" data-act="sldel" data-i="${i}">삭제</button></div></div>`}).join('')}</div>
  <div class="catrow">${S.assets?`<label class="btn${sl.length>=SL_MAX?' ghost':''}">사진 추가 (여러 장 한 번에)<input type="file" accept="image/*" multiple data-up="slides" hidden${sl.length>=SL_MAX?' disabled':''}></label>`:''}<span class="fine">${sl.length} / ${SL_MAX}장 · 가로세로 4:3 사진이 가장 꽉 차게 나옵니다</span></div>
- <div class="fine">'태블릿에 저장'을 체크한 사진(최대 ${KEEP_MAX}장, 지금 ${keepN()}장)과 기본 그림은 주문용 태블릿이 미리 받아 둡니다. 서버 컴퓨터가 꺼져도 태블릿이 켜져 있으면 그 사진들이 계속 나옵니다. 하나도 체크하지 않으면 예전처럼 서버가 켜져 있을 때만 나옵니다.</div>
+ <div class="fine">서버 컴퓨터가 꺼져도 사진이 계속 나오도록 주문용 태블릿이 사진을 미리 받아 둡니다. <b>체크하지 않으면 지금 쓰는 사진 중 위에서 ${KEEP_MAX}장을 알아서 저장</b>하고, 원하는 사진만 나오게 하려면 '태블릿에 저장'을 체크하세요 (최대 ${KEEP_MAX}장, 지금 ${keepN()}장 체크).</div>
  <details><summary>기본 그림 (사진이 없거나 기간에 맞는 사진이 없을 때)</summary>${closedSrc()?`<img src="${esc(closedSrc())}" alt="기본 그림" style="width:100%;max-height:200px;object-fit:contain;border-radius:12px;background:#0d1a14">`:'<span class="fine">기본 그림이 없으면 "영업 준비 중" 글씨만 나옵니다.</span>'}<div class="catrow">${S.assets?'<label class="btn ghost">기본 그림 바꾸기<input type="file" accept="image/*" data-up="closedimg" hidden></label>':''}${S.config.closedImg&&window.TOD_API?'<button class="btn ghost" data-act="closedimgreset">처음 기본 그림으로</button>':''}</div></details></div></div>`})()}
  ${themePanel()}
  ${nightPanel()}
