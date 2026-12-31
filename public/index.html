@@ -318,7 +318,7 @@ button.opsw.armed,html.kx button.opsw.armed{background:#c0392b!important;border-
 .apop .amemo{background:#fff1c9;border-radius:14px;padding:12px 18px;font-size:clamp(22px,2.4vw,34px);font-weight:700}
 .apop .areason{font-size:clamp(32px,4vw,56px);font-weight:800;padding:10px 0}
 .apop .atot{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:clamp(24px,2.6vw,38px);font-weight:800}
-.apop .atot .pay{padding:4px 16px;border-radius:12px;background:#ffe1d0;color:#9a3a00;font-size:.8em}
+.apop .atot b{white-space:nowrap;flex:none}.apop .atot .pay{padding:4px 16px;border-radius:12px;background:#ffe1d0;color:#9a3a00;font-size:.8em}
 .apop .atot .pay.paid{background:#d6f0df;color:#126a3a}
 .apop .aok{width:100%;min-height:clamp(100px,15vh,150px);border-radius:22px;background:var(--turf);color:#fff;font-size:clamp(38px,4.6vw,66px);font-weight:800;letter-spacing:.04em;box-shadow:0 8px 0 #0f4a2c}
 .apop .aok:active{transform:translateY(5px);box-shadow:0 3px 0 #0f4a2c}
@@ -437,7 +437,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .ticket .tw{display:grid;justify-items:end;gap:1px}.kx .ticket header .tw{flex:none}.ticket .tw time{font-size:13px}
 .kx .ticket ul{gap:5px}.kx .ticket li{font-size:18px;font-weight:600;line-height:1.35}.kx .ticket li small{display:block;font-size:14px;font-weight:500}.kx .ticket li b{font-size:19px}.kx .ticket li b.q2{color:var(--hot)}
 .kx .ticket .memo{font-size:16px;font-weight:600}
-.kx .ticket footer b{font-size:18px;font-variant-numeric:tabular-nums}
+.kx .ticket footer{flex-wrap:wrap;gap:4px 10px}.kx .ticket footer .tag{white-space:normal;max-width:100%;word-break:keep-all}
+.kx .ticket footer b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}
 .kx .ticket .btn.big{width:100%;min-height:58px;font-size:21px;font-weight:800;border-radius:14px;letter-spacing:.02em}
 .kx .ticket.st-new .btn.big{background:linear-gradient(180deg,#d56f37,#b8531f);min-height:66px;font-size:24px}
 .kx .ticket .more .btn{min-height:38px;font-size:14px;box-shadow:none}.kx .ticket .more .ocx{margin-left:auto;color:var(--bad)}.kx .ticket .more .back{font-size:13px;color:var(--mute)}
